@@ -14,6 +14,10 @@ struct ProjectCard: View {
     @ObservedObject var projectStore: ProjectStore
 
     @State private var coverImage: UIImage?
+    @State private var confirmsProjectDeletion = false
+    @State private var confirmsContextProjectDeletion = false
+    @State private var deleteConfirmationHapticTrigger = UUID()
+    @State private var contextDeleteConfirmationHapticTrigger = UUID()
     @FocusState private var isProjectNameFocused: Bool
 
     var body: some View {
@@ -59,13 +63,27 @@ struct ProjectCard: View {
                             Menu {
                                 Button("Share Project", systemImage: "square.and.arrow.up", action: onExport)
                                 Button("Rename", systemImage: "pencil", action: onRename)
-                                DeleteMenuButton(action: onDelete)
+                                DeleteMenuButton {
+                                    deleteConfirmationHapticTrigger = UUID()
+                                    confirmsProjectDeletion = true
+                                }
                             } label: {
                                 Image(systemName: "ellipsis")
                                     .font(.system(size: 16, weight: .bold))
                                     .foregroundStyle(.primary)
                                     .frame(width: 16, height: 16)
                                     .clipShape(Rectangle())
+                            }
+                            .confirmationDialog(
+                                "Delete project?",
+                                isPresented: $confirmsProjectDeletion,
+                                titleVisibility: .visible
+                            ) {
+                                Button("Delete Project", role: .destructive, action: onDelete)
+                                    .keyboardShortcut(.defaultAction)
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text("This cannot be undone.")
                             }
                         }
                     }
@@ -81,8 +99,29 @@ struct ProjectCard: View {
             }
         .contentShape(Rectangle())
         .onTapGesture { if !isRenaming { onOpen() } }
+        .contextMenu {
+            Button("Share Project", systemImage: "square.and.arrow.up", action: onExport)
+            Button("Rename", systemImage: "pencil", action: onRename)
+            DeleteMenuButton {
+                contextDeleteConfirmationHapticTrigger = UUID()
+                confirmsContextProjectDeletion = true
+            }
+        }
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { if !isRenaming { onOpen() } }
+        .sensoryFeedback(.error, trigger: deleteConfirmationHapticTrigger)
+        .sensoryFeedback(.error, trigger: contextDeleteConfirmationHapticTrigger)
+        .confirmationDialog(
+            "Delete project?",
+            isPresented: $confirmsContextProjectDeletion,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Project", role: .destructive, action: onDelete)
+                .keyboardShortcut(.defaultAction)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This cannot be undone.")
+        }
         .task(id: "\(project.id.uuidString)-\(project.updatedAt.timeIntervalSinceReferenceDate)-\(projectStore.posterRevision)") {
             coverImage = await ProjectCoverLoader.cover(for: project, projectStore: projectStore)
         }

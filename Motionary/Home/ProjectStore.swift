@@ -1,6 +1,7 @@
 // Project metadata, content, and imported-media persistence.
 
 import Foundation
+import WidgetKit
 
 enum ProjectStoreError: LocalizedError {
     case mediaCopyFailed(String)
@@ -15,9 +16,27 @@ enum ProjectStoreError: LocalizedError {
 
 /// Owns dashboard projects and their on-disk content directories.
 final class ProjectStore: ObservableObject {
+    private static let lastOpenedProjectKey = "motionary.lastOpenedProjectID"
+
+    var lastOpenedProject: Project? {
+        if let value = UserDefaults.standard.string(forKey: Self.lastOpenedProjectKey),
+            let id = UUID(uuidString: value),
+            let project = projects.first(where: { $0.id == id }) {
+            return project
+        }
+        return projects.max { $0.updatedAt < $1.updatedAt }
+    }
+
+    func recordOpenedProject(_ id: UUID) {
+        guard let index = projects.firstIndex(where: { $0.id == id }) else { return }
+        UserDefaults.standard.set(id.uuidString, forKey: Self.lastOpenedProjectKey)
+        projects[index].updatedAt = Date()
+        sortProjectsByLastEdited()
+    }
     @Published var projects: [Project] = [] {
         didSet {
             save()
+            if !isLoading { scheduleWidgetSnapshot() }
         }
     }
     @Published private(set) var posterRevision: Int = 0
@@ -32,6 +51,7 @@ final class ProjectStore: ObservableObject {
     private let posterVersion = "2"
     private var isLoading = false
     private let fileManager = FileManager.default
+    private var widgetSnapshotTask: Task<Void, Never>?
 
     init() {
         let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
@@ -41,6 +61,7 @@ final class ProjectStore: ObservableObject {
         repository = ProjectRepository(rootURL: rootURL)
         load()
         warmRecentProjectContent()
+        scheduleWidgetSnapshot()
     }
 
     @MainActor
@@ -287,6 +308,52 @@ final class ProjectStore: ObservableObject {
 
     func notePosterChanged() {
         posterRevision &+= 1
+        scheduleWidgetSnapshot()
+    }
+
+    private func scheduleWidgetSnapshot() {
+        widgetSnapshotTask?.cancel()
+        widgetSnapshotTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, let self else { return }
+            self.writeWidgetSnapshot()
+        }
+    }
+
+    private func writeWidgetSnapshot() {
+        guard let directory = WidgetSnapshot.directory else { return }
+        do {
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+            let recent = Array(projects.sorted { $0.updatedAt > $1.updatedAt }.prefix(3))
+            let entries = recent.map { project in
+                let filename = "\(project.id.uuidString).png"
+                let destination = directory.appendingPathComponent(filename)
+                var posterFile: String?
+                if let source = existingPosterURL(for: project.id) {
+                    let sourceDate = (try? source.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                    let copiedDate = (try? destination.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                    if let sourceDate, let copiedDate, copiedDate >= sourceDate {
+                        posterFile = filename
+                    } else if let data = try? Data(contentsOf: source),
+                              (try? data.write(to: destination, options: .atomic)) != nil {
+                        posterFile = filename
+                    }
+                } else {
+                    try? fileManager.removeItem(at: destination)
+                }
+                return WidgetProject(id: project.id, title: project.title, updatedAt: project.updatedAt, posterFile: posterFile)
+            }
+            let data = try JSONEncoder().encode(entries)
+            try data.write(to: directory.appendingPathComponent("projects.json"), options: .atomic)
+            let used = Set(entries.compactMap(\.posterFile))
+            for url in try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+                where url.pathExtension == "png" && !used.contains(url.lastPathComponent) {
+                try? fileManager.removeItem(at: url)
+            }
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
+        } catch {
+            AppLogger.persistence.warning("Failed to update project widgets: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     private func deleteContent(for projectID: UUID) {
@@ -323,7 +390,9 @@ final class ProjectStore: ObservableObject {
 
     private func syncProjectMetadata(projectID: UUID, content: ProjectContent) {
         if let index = projects.firstIndex(where: { $0.id == projectID }) {
-            projects[index].updatedAt = content.editorProject.updatedAt
+            // Loading older content must not undo the timestamp recorded when
+            // the project was opened in the dashboard.
+            projects[index].updatedAt = max(projects[index].updatedAt, content.editorProject.updatedAt)
         } else {
             projects.append(
                 Project(

@@ -130,6 +130,7 @@ struct MainView: App {
     @State private var openedVideo: MotionaryVideoArchive.Movie?
     @State private var presentedVideo: MotionaryVideoArchive.Movie?
     @State private var documentError: String?
+    @State private var noRecentProject = false
     @State private var whatsNewRelease: WhatsNewRelease?
     @State private var checkedWhatsNewThisLaunch = false
     @AppStorage("motionary.whatsNew.acknowledgedVersions")
@@ -183,6 +184,19 @@ struct MainView: App {
         }
         .modifier(SuggestionsShakeShortcut(surface: selectedTab == 1 ? .settings : isEditorPresented ? .editor : .projects))
         .onOpenURL { url in
+            if url.scheme == "motionary", url.host == "new-project" {
+                actions.pendingAction = .newProject
+                return
+            }
+            if url.scheme == "motionary", url.host == "project",
+               let id = UUID(uuidString: url.lastPathComponent),
+               projectStore.projects.contains(where: { $0.id == id }) {
+                iconPickerPresented = false
+                selectedTab = 0
+                clearProjectSearch()
+                incomingProjectID = id
+                return
+            }
             guard url.isFileURL, ["mpj", MotionaryVideoArchive.fileExtension].contains(url.pathExtension.lowercased()) else { return }
             guard openingDocumentURL != url, !documentQueue.contains(where: { $0.url == url }) else { return }
             documentQueue.append(IncomingDocument(url: url))
@@ -209,6 +223,11 @@ struct MainView: App {
             Button("OK", role: .cancel) { documentError = nil; openNextDocument() }
         } message: {
             Text(documentError ?? "")
+        }
+        .alert("No Recent Project", isPresented: $noRecentProject) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Create a project first, then you can quickly reopen it here.")
         }
         .overlay {
             if openingDocumentURL != nil {
@@ -442,6 +461,15 @@ struct MainView: App {
             iconPickerPresented = false
             selectedTab = 0
             newProjectRequest = UUID()
+        case .lastProject:
+            iconPickerPresented = false
+            selectedTab = 0
+            clearProjectSearch()
+            if let project = projectStore.lastOpenedProject {
+                incomingProjectID = project.id
+            } else {
+                noRecentProject = true
+            }
         case .settings:
             iconPickerPresented = false
             selectedTab = 1

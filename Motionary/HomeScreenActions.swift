@@ -7,6 +7,7 @@ final class HomeScreenActions: ObservableObject {
     enum Action: String {
         case changeIcon = "com.moysoft.motionary.change-icon"
         case newProject = "com.moysoft.motionary.new-project"
+        case lastProject = "com.moysoft.motionary.last-project"
         case settings = "com.moysoft.motionary.settings"
     }
 

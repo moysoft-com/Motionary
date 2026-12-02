@@ -25,6 +25,7 @@ struct HomeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedProject: ProjectEditorSelection?
+    @State private var projectDeletionSuccessHapticTrigger = UUID()
     @State private var editingProjectID: UUID?
     @State private var newProjectMediaItems: [PhotosPickerItem] = []
     private let newProjectRequest: UUID?
@@ -95,6 +96,7 @@ struct HomeView: View {
                                                 projectStore.finalizeRename(projectID: project.id)
                                             },
                                             onDelete: {
+                                                projectDeletionSuccessHapticTrigger = UUID()
                                                 projectStore.deleteProject(with: project.id)
                                             },
                                             onExport: { exportProject(project) },
@@ -110,7 +112,8 @@ struct HomeView: View {
                             }
                         }
                     }
-                    .padding()
+                    .padding(.horizontal)
+                    .padding(.bottom)
                 }
             }
             .background { MotionaryTheme.background(for: colorScheme).ignoresSafeArea() }
@@ -168,12 +171,18 @@ struct HomeView: View {
             }
         }
         .onChange(of: selectedProject?.id, initial: true) { _, projectID in
-            if projectID != nil { MotionaryTipEvents.editorOpened.sendDonation() }
+            if let projectID {
+                projectStore.recordOpenedProject(projectID)
+                MotionaryTipEvents.editorOpened.sendDonation()
+            }
             onEditorPresentationChange(projectID != nil)
         }
+        .sensoryFeedback(.success, trigger: projectDeletionSuccessHapticTrigger)
         .onChange(of: incomingProjectID, initial: true) { _, projectID in
             guard let projectID else { return }
             incomingProjectID = nil
+            isMediaPickerPresented = false
+            editingProjectID = nil
             openProject(projectID)
         }
         .onChange(of: isSearchPresented, initial: true) { _, presented in

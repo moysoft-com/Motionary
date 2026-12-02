@@ -98,10 +98,21 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time
           && (
             (request.resource.data.votes == resource.data.votes + 1
+              && !exists(/databases/$(database)/documents/suggestions/$(suggestionID)/votes/$(request.auth.uid))
+              && !(request.auth.uid in resource.data.get('votedUsers', []))
               && getAfter(/databases/$(database)/documents/suggestions/$(suggestionID)/votes/$(request.auth.uid)).data.userID == request.auth.uid)
             || (request.resource.data.votes == resource.data.votes - 1
+              && exists(/databases/$(database)/documents/suggestions/$(suggestionID)/votes/$(request.auth.uid))
               && !existsAfter(/databases/$(database)/documents/suggestions/$(suggestionID)/votes/$(request.auth.uid)))
           ))
+        || (request.auth.uid in resource.data.get('votedUsers', [])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes', 'votedUsers', 'updatedAt'])
+          && request.resource.data.votes == resource.data.votes - 1
+          && request.resource.data.votes >= 0
+          && request.resource.data.votedUsers == resource.data.votedUsers.removeAll([request.auth.uid])
+          && !exists(/databases/$(database)/documents/suggestions/$(suggestionID)/votes/$(request.auth.uid))
+          && !deleting(resource.data.get('ownerID', ''))
+          && request.resource.data.updatedAt == request.time)
       ));
       allow delete: if isAdmin() || (canWrite()
         && resource.data.ownerID == request.auth.uid);
@@ -118,10 +129,19 @@ service cloud.firestore {
           && userID == request.auth.uid
           && request.resource.data.keys().hasOnly(['userID', 'createdAt'])
           && request.resource.data.userID == request.auth.uid
-          && request.resource.data.createdAt == request.time;
+          && request.resource.data.createdAt == request.time
+          && ((!exists(/databases/$(database)/documents/suggestions/$(suggestionID))
+              && getAfter(/databases/$(database)/documents/suggestions/$(suggestionID)).data.ownerID == request.auth.uid
+              && getAfter(/databases/$(database)/documents/suggestions/$(suggestionID)).data.votes == 1)
+            || (exists(/databases/$(database)/documents/suggestions/$(suggestionID))
+              && getAfter(/databases/$(database)/documents/suggestions/$(suggestionID)).data.votes
+                == get(/databases/$(database)/documents/suggestions/$(suggestionID)).data.votes + 1));
         allow delete: if isAdmin() || (canWrite() && (
-          userID == request.auth.uid
-          || get(/databases/$(database)/documents/suggestions/$(suggestionID)).data.ownerID == request.auth.uid
+          (userID == request.auth.uid && !isBanned()
+            && getAfter(/databases/$(database)/documents/suggestions/$(suggestionID)).data.votes
+              == get(/databases/$(database)/documents/suggestions/$(suggestionID)).data.votes - 1)
+          || (get(/databases/$(database)/documents/suggestions/$(suggestionID)).data.ownerID == request.auth.uid
+            && !existsAfter(/databases/$(database)/documents/suggestions/$(suggestionID)))
         ));
         allow update: if false;
       }
@@ -142,7 +162,7 @@ service cloud.firestore {
 
     match /suggestionCooldowns/{userID} {
       allow read: if isAdmin() || (signedIn() && userID == request.auth.uid);
-      allow delete: if isAdmin() || (canWrite() && userID == request.auth.uid);
+      allow delete: if isAdmin();
       allow create: if isAdmin() || (canWrite()
         && userID == request.auth.uid
         && request.resource.data.keys().hasOnly(['ownerID', 'lastSubmittedAt'])

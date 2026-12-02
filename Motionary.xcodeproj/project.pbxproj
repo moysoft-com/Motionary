@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B5A000000000000000000001 /* MotionaryWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B5A000000000000000000002; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B5A000000000000000000003 /* MotionaryWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5A000000000000000000004; };
+		B5A000000000000000000005 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5A000000000000000000006; };
+		B5A000000000000000000007 /* NewProjectControlIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5A000000000000000000008; };
 		1E0146AF1000000000000001 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E0146AF1000000000000004 /* ShareViewController.swift */; };
 		1E0146AF1000000000000002 /* Motionary/Shared/MotionaryShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E0146AF1000000000000005 /* Motionary/Shared/MotionaryShareInbox.swift */; };
 		1E0146AF1000000000000003 /* MotionaryShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 1E0146AF1000000000000006 /* MotionaryShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -21,6 +25,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		B5A000000000000000000009 = {isa = PBXContainerItemProxy; containerPortal = 8C70C7B32D7225A60070BD08; proxyType = 1; remoteGlobalIDString = B5A00000000000000000000A; remoteInfo = MotionaryWidgets; };
 		1E0146AF1000000000000007 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 8C70C7B32D7225A60070BD08 /* Project object */;
@@ -59,6 +64,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				1E0146AF1000000000000003 /* MotionaryShare.appex in Embed App Extensions */,
+				B5A000000000000000000001 /* MotionaryWidgets.appex in Embed App Extensions */,
 				A071D6B50000000000000001 /* MotionaryThumbnails.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
@@ -67,6 +73,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B5A000000000000000000002 /* MotionaryWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MotionaryWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B5A000000000000000000004 /* MotionaryWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionaryWidgets.swift; sourceTree = "<group>"; };
+		B5A000000000000000000006 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motionary/Shared/WidgetSnapshot.swift; sourceTree = SOURCE_ROOT; };
+		B5A000000000000000000008 /* NewProjectControlIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motionary/Shared/NewProjectControlIntent.swift; sourceTree = SOURCE_ROOT; };
 		1E0146AF1000000000000004 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		1E0146AF1000000000000005 /* Motionary/Shared/MotionaryShareInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motionary/Shared/MotionaryShareInbox.swift; sourceTree = SOURCE_ROOT; };
 		1E0146AF1000000000000006 /* MotionaryShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MotionaryShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -144,6 +154,7 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		B5A00000000000000000000B /* MotionaryWidgets */ = {isa = PBXGroup; children = (B5A000000000000000000004, B5A000000000000000000006, B5A000000000000000000008, ); path = MotionaryWidgets; sourceTree = "<group>"; };
 		1E0146AF100000000000000C /* MotionaryShare */ = {
 			isa = PBXGroup;
 			children = (
@@ -163,6 +174,7 @@
 				8C70C7D82D7225A80070BD08 /* MotionaryUITests */,
 				1E0146AF100000000000000C /* MotionaryShare */,
 				A071D6B5000000000000000C /* MotionaryThumbnails */,
+				B5A00000000000000000000B /* MotionaryWidgets */,
 				8CA5E57F3004020800A91E5F /* Frameworks */,
 				8C70C7BC2D7225A60070BD08 /* Products */,
 			);
@@ -173,6 +185,7 @@
 			children = (
 				1E0146AF1000000000000006 /* MotionaryShare.appex */,
 				A071D6B50000000000000005 /* MotionaryThumbnails.appex */,
+				B5A000000000000000000002 /* MotionaryWidgets.appex */,
 				8C70C7BB2D7225A60070BD08 /* Motionary.app */,
 				8C70C7CB2D7225A80070BD08 /* MotionaryTests.xctest */,
 				8C70C7D52D7225A80070BD08 /* MotionaryUITests.xctest */,
@@ -201,6 +214,17 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		B5A00000000000000000000A /* MotionaryWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B5A00000000000000000000C;
+			buildPhases = (B5A00000000000000000000D, );
+			buildRules = ();
+			dependencies = ();
+			name = MotionaryWidgets;
+			productName = MotionaryWidgets;
+			productReference = B5A000000000000000000002;
+			productType = "com.apple.product-type.app-extension";
+		};
 		1E0146AF1000000000000008 /* MotionaryShare */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1E0146AF100000000000000E /* Build configuration list for PBXNativeTarget "MotionaryShare" */;
@@ -229,6 +253,7 @@
 			);
 			dependencies = (
 				1E0146AF100000000000000D /* PBXTargetDependency */,
+				B5A00000000000000000000E /* PBXTargetDependency */,
 				A071D6B5000000000000000F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
@@ -360,6 +385,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				B5A00000000000000000000A /* MotionaryWidgets */,
 				1E0146AF1000000000000008 /* MotionaryShare */,
 				A071D6B5000000000000000A /* MotionaryThumbnails */,
 				8C70C7BA2D7225A60070BD08 /* Motionary */,
@@ -402,6 +428,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		B5A00000000000000000000D /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B5A000000000000000000003, B5A000000000000000000005, B5A000000000000000000007, ); runOnlyForDeploymentPostprocessing = 0; };
 		1E0146AF100000000000000F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -444,6 +471,7 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		B5A00000000000000000000E = {isa = PBXTargetDependency; target = B5A00000000000000000000A; targetProxy = B5A000000000000000000009; };
 		1E0146AF100000000000000D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 1E0146AF1000000000000008 /* MotionaryShare */;
@@ -467,6 +495,9 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		B5A000000000000000000010 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = MotionaryWidgets/MotionaryWidgets.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 81; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = MotionaryWidgets/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 18.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.moysoft.motionary.widgets; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) MOTIONARY_WIDGET_EXTENSION"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		B5A000000000000000000011 /* Screen Recording Performance */ = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = MotionaryWidgets/MotionaryWidgets.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 81; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = MotionaryWidgets/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 18.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.moysoft.motionary.widgets; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) MOTIONARY_WIDGET_EXTENSION"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = "Screen Recording Performance"; };
+		B5A000000000000000000012 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = MotionaryWidgets/MotionaryWidgets.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 81; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = MotionaryWidgets/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 18.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.moysoft.motionary.widgets; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) MOTIONARY_WIDGET_EXTENSION"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
 		1E0146AF1000000000000010 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -986,6 +1017,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		B5A00000000000000000000C = {isa = XCConfigurationList; buildConfigurations = (B5A000000000000000000010, B5A000000000000000000011, B5A000000000000000000012, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		1E0146AF100000000000000E /* Build configuration list for PBXNativeTarget "MotionaryShare" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

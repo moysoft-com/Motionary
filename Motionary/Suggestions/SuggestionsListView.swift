@@ -172,6 +172,7 @@ struct SuggestionsListView: View {
             }
         }
         .navigationTitle("Feedback")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { suggestionsToolbar }
     }
 
@@ -435,7 +436,11 @@ private enum SuggestionSort: String, CaseIterable, Identifiable {
     func areInIncreasingOrder(_ lhs: Suggestion, _ rhs: Suggestion) -> Bool {
         switch self {
         case .mostVotes:
-            return lhs.votes == rhs.votes ? lhs.title < rhs.title : lhs.votes > rhs.votes
+            if lhs.votes != rhs.votes { return lhs.votes > rhs.votes }
+            if lhs.resolvedStatus.sortOrder != rhs.resolvedStatus.sortOrder {
+                return lhs.resolvedStatus.sortOrder < rhs.resolvedStatus.sortOrder
+            }
+            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
         case .newest:
             if lhs.createdAt?.dateValue() == rhs.createdAt?.dateValue() {
                 return (lhs.id ?? "") > (rhs.id ?? "")
