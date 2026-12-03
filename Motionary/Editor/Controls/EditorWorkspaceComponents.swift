@@ -491,7 +491,7 @@ struct EditorPreviewWorkspaceLayout<Preview: View, Controls: View, Workspace: Vi
     var animatesWorkspaceChanges = false
     var workspaceID: AnyHashable? = nil
     @ViewBuilder var preview: () -> Preview
-    @ViewBuilder var controls: () -> Controls
+    @ViewBuilder var controls: (_ viewportWidth: CGFloat, _ fullWidth: CGFloat) -> Controls
     @ViewBuilder var workspace: () -> Workspace
 
     private var navigationAnimation: Animation? {
@@ -510,7 +510,7 @@ struct EditorPreviewWorkspaceLayout<Preview: View, Controls: View, Workspace: Vi
                 VStack(spacing: 10) {
                     preview()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    controls()
+                    controls(previewWidth, size.width)
                         .frame(height: controlHeight)
                 }
                 .frame(width: previewWidth,

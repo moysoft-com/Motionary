@@ -159,6 +159,7 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
     let duration: Double
     let maximumTimelineTime: Double
     let playbackEndTime: Double?
+    let hostedContentOffsetX: CGFloat
     let contentRevision: Int
     let contentSize: CGSize
     let contentPixelsPerSecond: CGFloat
@@ -191,6 +192,7 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
         maximumTimelineTime: Double? = nil,
         playbackEndTime: Double? = nil,
         contentRevision: Int,
+        hostedContentOffsetX: CGFloat = 0,
         contentSize: CGSize,
         isScrollDisabled: Bool,
         autoScrollTarget: CGPoint? = nil,
@@ -219,6 +221,7 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
         self.duration = duration
         self.maximumTimelineTime = min(max(maximumTimelineTime ?? duration, 0), max(duration, 0))
         self.playbackEndTime = playbackEndTime
+        self.hostedContentOffsetX = hostedContentOffsetX
         self.contentRevision = contentRevision
         self.contentSize = contentSize
         self.contentPixelsPerSecond = pixelsPerSecond.wrappedValue
@@ -305,29 +308,33 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
         context.coordinator.updatePlaybackObservationIfNeeded()
         context.coordinator.updateAutoScroll(in: scrollView)
         context.coordinator.clampZoom(in: scrollView)
-        let hostedContentChanged = context.coordinator.updateHostedContentIfNeeded(
+        let needsViewportRefresh = context.coordinator.updateHostedContentIfNeeded(
             content,
             contentSize: contentSize
         )
         let hostedView = context.coordinator.hostingController.view!
-        if hostedView.bounds.size != contentSize {
-            hostedView.bounds = CGRect(origin: .zero, size: contentSize)
-            hostedView.center = CGPoint(x: contentSize.width / 2, y: contentSize.height / 2)
+        let hostedPosition = CGPoint(x: contentSize.width / 2 + hostedContentOffsetX, y: contentSize.height / 2)
+        let hostedSizeChanged = hostedView.bounds.size != contentSize
+        UIView.performWithoutAnimation {
+            if hostedSizeChanged {
+                hostedView.bounds = CGRect(origin: .zero, size: contentSize)
+            }
+            // Position is independent of the transform used by playback and scrolling.
+            if hostedView.layer.position != hostedPosition {
+                hostedView.layer.position = hostedPosition
+            }
         }
         let hasCurrentZoom = contentPixelsPerSecond == pixelsPerSecond
         if hasCurrentZoom, !context.coordinator.isPinching {
-            let resolvedSize = context.coordinator.scrollContentSize(for: contentSize, in: scrollView)
-            if scrollView.contentSize != resolvedSize {
-                scrollView.contentSize = resolvedSize
-            }
+            context.coordinator.updateScrollContentSize(in: scrollView)
         }
         // Pinch already positions the scroll view for the new scale. Forcing
         // layout here rebuilds the hosted tracks inside the SwiftUI update,
         // before the normal UIKit layout pass can combine pending changes.
-        if !context.coordinator.isPinching {
+        if !context.coordinator.isPinching, hostedSizeChanged || needsViewportRefresh {
             scrollView.layoutIfNeeded()
         }
-        defer { context.coordinator.updateViewport(in: scrollView, force: hostedContentChanged) }
+        defer { context.coordinator.updateViewport(in: scrollView, force: needsViewportRefresh) }
         scrollView.isScrollEnabled = !isScrollDisabled
         context.coordinator.pinchRecognizer?.isEnabled = !isScrollDisabled
         scrollView.alwaysBounceVertical = allowsVerticalScrolling
@@ -358,7 +365,7 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
             )
             : 0
 
-        if hostedContentChanged {
+        if needsViewportRefresh {
             DispatchQueue.main.async { [weak scrollView, weak coordinator = context.coordinator] in
                 guard let scrollView, let coordinator else { return }
                 coordinator.synchronizeToCurrentTime(in: scrollView)
@@ -782,14 +789,16 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
         @discardableResult
         func updateHostedContentIfNeeded(_ content: Content, contentSize: CGSize) -> Bool {
             let zoomChanged = hostedPixelsPerSecond != parent.contentPixelsPerSecond
-            guard hostedContentRevision != parent.contentRevision || hostedContentSize != contentSize || zoomChanged
+            let revisionChanged = hostedContentRevision != parent.contentRevision
+            guard revisionChanged || hostedContentSize != contentSize || zoomChanged
             else { return false }
 
             hostingController.rootView = content
             hostedContentRevision = parent.contentRevision
             hostedContentSize = contentSize
             hostedPixelsPerSecond = parent.contentPixelsPerSecond
-            return true
+            // During a resize, the retained viewport already covers nearby content.
+            return revisionChanged || zoomChanged
         }
 
         func isOverscrolled(_ scrollView: UIScrollView) -> Bool {
@@ -807,6 +816,9 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
                 // bounds. Restore the last displayed sample before this
                 // layout commits, without sampling a second playback clock.
                 if !isPinching, !parent.isScrollDisabled, !isUserInteracting || isNavigatingVertically {
+                    if hostedPixelsPerSecond == parent.pixelsPerSecond {
+                        updateScrollContentSize(in: scrollView)
+                    }
                     scroll(to: presentedPlaybackTime, in: scrollView)
                 }
                 return
@@ -822,17 +834,19 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
                     isDraggingItem: parent.isScrollDisabled
                 )
             else { return }
-            let resolvedContentSize = scrollContentSize(
-                for: parent.contentSize,
-                in: scrollView
-            )
-            if abs(scrollView.contentSize.width - resolvedContentSize.width) > 0.01
-                || abs(scrollView.contentSize.height - resolvedContentSize.height) > 0.01
-            {
-                scrollView.contentSize = resolvedContentSize
-            }
+            updateScrollContentSize(in: scrollView)
             let currentTime = parent.playbackState?.currentTime ?? parent.currentTime
             scroll(to: currentTime, in: scrollView)
+        }
+
+        func updateScrollContentSize(in scrollView: UIScrollView) {
+            let size = scrollContentSize(for: parent.contentSize, in: scrollView)
+            guard scrollView.contentSize != size else { return }
+            isProgrammaticScroll = true
+            UIView.performWithoutAnimation {
+                scrollView.contentSize = size
+            }
+            isProgrammaticScroll = false
         }
 
         private func scroll(to time: Double, in scrollView: UIScrollView) {
@@ -860,7 +874,9 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
                 return
             }
             isProgrammaticScroll = true
-            scrollView.setContentOffset(CGPoint(x: targetX, y: targetY), animated: false)
+            UIView.performWithoutAnimation {
+                scrollView.setContentOffset(CGPoint(x: targetX, y: targetY), animated: false)
+            }
             isProgrammaticScroll = false
             publishHorizontalScrollOffset(targetX, immediately: true)
             updateViewport(in: scrollView)
@@ -985,11 +1001,11 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
             if shouldDeferStateUpdates {
                 let generation = horizontalPresentationGeneration
                 DispatchQueue.main.async { [weak self, weak state = parent.scrollPresentationState] in
-                    guard self?.horizontalPresentationGeneration == generation else { return }
-                    state?.update(horizontalOffset: offset)
+                    guard let self, horizontalPresentationGeneration == generation else { return }
+                    state?.update(horizontalOffset: offset, hostedOrigin: parent.hostedContentOffsetX)
                 }
             } else {
-                parent.scrollPresentationState?.update(horizontalOffset: offset)
+                parent.scrollPresentationState?.update(horizontalOffset: offset, hostedOrigin: parent.hostedContentOffsetX)
             }
             guard let binding = parent.horizontalScrollOffset else { return }
             if immediately {
@@ -1073,7 +1089,10 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
             let force = needsForcedViewportUpdate
             needsForcedViewportUpdate = false
             let offset = scrollView.contentOffset
-            parent.scrollPresentationState?.update(verticalOffset: offset.y)
+            if let state = parent.scrollPresentationState {
+                state.update(horizontalOffset: state.horizontalOffset, hostedOrigin: parent.hostedContentOffsetX)
+                state.update(verticalOffset: offset.y)
+            }
             guard let viewportState = parent.viewportState,
                 let configuration = parent.virtualizationConfiguration,
                 scrollView.bounds.width > 0,

@@ -43,18 +43,37 @@ struct TimelineWorkspaceContext: Equatable {
     }
 }
 
+/// Interpolates the viewport itself so its original padding and masks follow the side panel.
+struct TimelineViewportWidth: AnimatableModifier {
+    var width: CGFloat
+
+    var animatableData: CGFloat {
+        get { width }
+        set { width = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .frame(width: width)
+            .clipped()
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct CoreTimelineView: View {
     let viewModel: EditorViewModel
     @Binding var pixelsPerSecond: CGFloat
     var workspaceContext: TimelineWorkspaceContext? = nil
     var verticalPosition: TimelineVerticalScrollPosition? = nil
+    var hostedWidth: CGFloat? = nil
 
     var body: some View {
         CoreTimelineObservationBoundary(
             viewModel: viewModel,
             pixelsPerSecond: $pixelsPerSecond,
             workspaceContext: workspaceContext,
-            verticalPosition: verticalPosition
+            verticalPosition: verticalPosition,
+            hostedWidth: hostedWidth
         )
         .equatable()
     }
@@ -67,6 +86,7 @@ private struct CoreTimelineObservationBoundary: View, Equatable {
     @Binding var pixelsPerSecond: CGFloat
     let workspaceContext: TimelineWorkspaceContext?
     let verticalPosition: TimelineVerticalScrollPosition?
+    let hostedWidth: CGFloat?
     @State private var activeClipDrag: TimelineClipDragState?
     @State private var activeTrackDrag: TimelineTrackDragState?
     @State private var activeTrimSnapTime: Double?
@@ -76,7 +96,7 @@ private struct CoreTimelineObservationBoundary: View, Equatable {
 
     init(
         viewModel: EditorViewModel, pixelsPerSecond: Binding<CGFloat>, workspaceContext: TimelineWorkspaceContext?,
-        verticalPosition: TimelineVerticalScrollPosition?
+        verticalPosition: TimelineVerticalScrollPosition?, hostedWidth: CGFloat?
     ) {
         self.viewModel = viewModel
         _timelineState = ObservedObject(wrappedValue: viewModel.timelineState)
@@ -84,6 +104,7 @@ private struct CoreTimelineObservationBoundary: View, Equatable {
         _pixelsPerSecond = pixelsPerSecond
         self.workspaceContext = workspaceContext
         self.verticalPosition = verticalPosition
+        self.hostedWidth = hostedWidth
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -91,6 +112,7 @@ private struct CoreTimelineObservationBoundary: View, Equatable {
             && lhs.pixelsPerSecond == rhs.pixelsPerSecond
             && lhs.workspaceContext == rhs.workspaceContext
             && lhs.verticalPosition === rhs.verticalPosition
+            && lhs.hostedWidth == rhs.hostedWidth
     }
 
     var body: some View {
@@ -107,7 +129,8 @@ private struct CoreTimelineObservationBoundary: View, Equatable {
                 trackHeight: trackHeight,
                 rowSpacing: rowSpacing,
                 workspaceContext: workspaceContext,
-                verticalPosition: verticalPosition
+                verticalPosition: verticalPosition,
+                hostedWidth: hostedWidth
             )
         }
     }
@@ -134,6 +157,7 @@ struct CoreTimelineLayout: View {
     let rowSpacing: CGFloat
     var workspaceContext: TimelineWorkspaceContext? = nil
     var verticalPosition: TimelineVerticalScrollPosition? = nil
+    var hostedWidth: CGFloat? = nil
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -180,11 +204,12 @@ struct CoreTimelineLayout: View {
     private var trackOriginY: CGFloat { showsOnlySelectedTrack ? 4 : 38 }
 
     private var centerPadding: CGFloat { size.width / 2 }
+    private var hostedCenterPadding: CGFloat { (hostedWidth ?? size.width) / 2 }
     private var displayDuration: Double {
         let dragEnd = activeClipDrag.map { $0.resolvedPlacement.start + $0.itemSnapshot.placementDuration } ?? 0
         return max(viewModel.duration, dragEnd, activeTrimPreview?.timelineEnd ?? 0)
     }
-    private var contentWidth: CGFloat { max(CGFloat(displayDuration) * pixelsPerSecond, 0) + centerPadding * 2 }
+    private var contentWidth: CGFloat { max(CGFloat(displayDuration) * pixelsPerSecond, 0) + hostedCenterPadding * 2 }
     private var rowCount: Int { max(viewModel.project.tracks.count, 1) }
     // Increased contentHeight to make room for the ruler inside the scroll view.
     private var contentHeight: CGFloat {
@@ -206,6 +231,7 @@ struct CoreTimelineLayout: View {
             duration: viewModel.duration,
             playbackEndTime: viewModel.lastPlayableTime,
             contentRevision: timelineContentRevision,
+            hostedContentOffsetX: centerPadding - hostedCenterPadding,
             contentSize: CGSize(width: contentWidth, height: max(contentHeight, size.height)),
             isScrollDisabled: activeClipDrag != nil || activeTrackDrag != nil,
             autoScrollTarget: dragAutoScrollTarget,
@@ -257,7 +283,7 @@ struct CoreTimelineLayout: View {
                 contentWidth: contentWidth,
                 contentHeight: contentHeight,
                 containerHeight: size.height,
-                centerPadding: centerPadding,
+                centerPadding: hostedCenterPadding,
                 pixelsPerSecond: pixelsPerSecond,
                 trackHeight: trackHeight,
                 rowSpacing: rowSpacing,

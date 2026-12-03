@@ -42,6 +42,26 @@ struct ReliabilityOverhaulTests {
     }
 
     @MainActor
+    @Test func trackHeaderStaysAlignedWhenHostedTracksShift() {
+        let state = TimelineScrollPresentationState()
+        let viewportCenter: CGFloat = 320
+        let hostedCenter: CGFloat = 540
+        let hostedOrigin = viewportCenter - hostedCenter
+
+        let offsets: [CGFloat] = [0, 189, 500]
+        for offset in offsets {
+            state.update(horizontalOffset: offset, hostedOrigin: hostedOrigin)
+            let viewportHeader = TimelineTrackHeaderLayout(
+                centerPadding: viewportCenter, horizontalOffset: state.horizontalOffset
+            )
+            let hostedHeader = TimelineTrackHeaderLayout(
+                centerPadding: hostedCenter, horizontalOffset: state.hostedHorizontalOffset
+            )
+            #expect(abs(hostedHeader.contentOffset + hostedOrigin - viewportHeader.contentOffset) < 0.001)
+        }
+    }
+
+    @MainActor
     @Test func lastPlayableTimeIncludesAPartialFinalFrame() {
         for duration in [3.0, 3.01, 3.05] {
             let project = EditorProject(

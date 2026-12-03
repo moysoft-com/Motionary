@@ -389,7 +389,7 @@ struct ProjectEditorView: View {
                     animatesWorkspaceChanges: supportsSideWorkspace,
                     workspaceID: isEffectWorkspacePresented ? CoreEditorPanel.effects : activePanel,
                     preview: { editorPreview },
-                    controls: {
+                    controls: { viewportWidth, fullWidth in
                         VStack(spacing: 10) {
                             playbackControls.frame(height: controlHeight)
                             if supportsSideWorkspace {
@@ -397,8 +397,10 @@ struct ProjectEditorView: View {
                                     viewModel: viewModel,
                                     pixelsPerSecond: $pixelsPerSecond,
                                     workspaceContext: usesSideWorkspace ? workspaceTimelineContext : nil,
-                                    verticalPosition: timelineVerticalPosition
+                                    verticalPosition: timelineVerticalPosition,
+                                    hostedWidth: fullWidth
                                 )
+                                .modifier(TimelineViewportWidth(width: viewportWidth))
                                 .frame(height: wideTimelineHeight)
                             }
                         }
@@ -689,6 +691,7 @@ struct ProjectEditorView: View {
 }
 
 private struct EditorPlaybackControlBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var viewModel: EditorViewModel
     @ObservedObject private var playbackState: PlaybackState
     @ObservedObject private var timelineState: TimelineState
@@ -728,90 +731,24 @@ private struct EditorPlaybackControlBar: View {
                 .accessibilityHint("Open number pad")
                 Spacer()
 
-                if activePanel == .textMotionGraph {
+                HStack(spacing: 9) {
+                    accessoryButtons
                     CompactIconButton(
-                        systemName: "xmark",
-                        title: "Close motion graph",
-                        isProminent: true,
-                        action: { activePanel = .textMotion },
+                        systemName: "arrow.uturn.backward",
+                        title: "Undo",
+                        isDisabled: !timelineState.canUndo,
+                        action: { viewModel.undo() },
                         isBordered: false
                     )
-                } else if activePanel == .graph {
                     CompactIconButton(
-                        systemName: "xmark",
-                        title: "Close graphs",
-                        isProminent: true,
-                        action: {
-                            viewModel.graphSegment = nil
-                            activePanel = graphReturnPanel
-                        },
+                        systemName: "arrow.uturn.forward",
+                        title: "Redo",
+                        isDisabled: !timelineState.canRedo,
+                        action: { viewModel.redo() },
                         isBordered: false
                     )
-                } else if activePanel == .textMotion,
-                    hasSelectedTextMotion
-                {
-                    CompactIconButton(
-                        systemName: "point.topleft.down.curvedto.point.bottomright.up",
-                        title: "Edit \(activeTextMotionPhase.shortTitle) graph",
-                        isProminent: true,
-                        action: {
-                            GraphTip().invalidate(reason: .actionPerformed)
-                            activePanel = .textMotionGraph
-                        },
-                        isBordered: false
-                    )
-                    .popoverTip(GraphTip(), arrowEdge: .top)
-                } else if let section = activeGraphSection,
-                    viewModel.candidateGraphSegment(in: section, effectID: activeEffectWorkspaceID) != nil
-                {
-                    CompactIconButton(
-                        systemName: "point.topleft.down.curvedto.point.bottomright.up",
-                        title: "Graph",
-                        isProminent: true,
-                        action: {
-                            GraphTip().invalidate(reason: .actionPerformed)
-                            graphReturnPanel = activePanel
-                            viewModel.openCandidateGraphSegment(
-                                in: section,
-                                effectID: activeEffectWorkspaceID
-                            )
-                            if viewModel.graphSegment != nil {
-                                activePanel = .graph
-                            }
-                        },
-                        isBordered: false
-                    )
-                    .popoverTip(GraphTip(), arrowEdge: .top)
-                } else if activePanel == .timeline {
-                    CompactIconButton(
-                        systemName: "link",
-                        title: viewModel.isRippleEditingEnabled
-                            ? "Disable ripple editing"
-                            : "Enable ripple editing",
-                        isProminent: viewModel.isRippleEditingEnabled,
-                        action: {
-                            RippleEditingTip().invalidate(reason: .actionPerformed)
-                            viewModel.isRippleEditingEnabled.toggle()
-                        },
-                        isBordered: false,
-                        tintsProminentIcon: true
-                    )
-                    .popoverTip(RippleEditingTip(), arrowEdge: .top)
                 }
-                CompactIconButton(
-                    systemName: "arrow.uturn.backward",
-                    title: "Undo",
-                    isDisabled: !timelineState.canUndo,
-                    action: { viewModel.undo() },
-                    isBordered: false
-                )
-                CompactIconButton(
-                    systemName: "arrow.uturn.forward",
-                    title: "Redo",
-                    isDisabled: !timelineState.canRedo,
-                    action: { viewModel.redo() },
-                    isBordered: false
-                )
+                .geometryGroup()
             }
             .padding(.horizontal, 5)
 
@@ -848,6 +785,99 @@ private struct EditorPlaybackControlBar: View {
                     isBordered: false
                 )
             }
+        }
+    }
+
+    private enum Accessory: Equatable {
+        case ripple, graph, closeGraph, none
+    }
+
+    private var accessory: Accessory {
+        switch activePanel {
+        case .timeline:
+            return .ripple
+        case .graph, .textMotionGraph:
+            return .closeGraph
+        case .textMotion:
+            return hasSelectedTextMotion ? .graph : .none
+        default:
+            guard let section = activeGraphSection,
+                viewModel.candidateGraphSegment(in: section, effectID: activeEffectWorkspaceID) != nil
+            else { return .none }
+            return .graph
+        }
+    }
+
+    private var accessoryButtons: some View {
+        let active = accessory
+        // Keep the outgoing and incoming icons in the same slot so they travel with Undo and Redo.
+        return ZStack {
+            accessoryLayer(.ripple, active: active) {
+                CompactIconButton(
+                    systemName: "link",
+                    title: viewModel.isRippleEditingEnabled ? "Disable ripple editing" : "Enable ripple editing",
+                    isProminent: viewModel.isRippleEditingEnabled,
+                    action: {
+                        RippleEditingTip().invalidate(reason: .actionPerformed)
+                        viewModel.isRippleEditingEnabled.toggle()
+                    },
+                    isBordered: false,
+                    tintsProminentIcon: true
+                )
+                .popoverTip(active == .ripple ? RippleEditingTip() : nil, arrowEdge: .top)
+            }
+            accessoryLayer(.graph, active: active) {
+                CompactIconButton(
+                    systemName: "point.topleft.down.curvedto.point.bottomright.up",
+                    title: activePanel == .textMotion ? "Edit \(activeTextMotionPhase.shortTitle) graph" : "Graph",
+                    isProminent: true,
+                    action: openGraph,
+                    isBordered: false
+                )
+                .popoverTip(active == .graph ? GraphTip() : nil, arrowEdge: .top)
+            }
+            accessoryLayer(.closeGraph, active: active) {
+                CompactIconButton(
+                    systemName: "xmark",
+                    title: activePanel == .textMotionGraph ? "Close motion graph" : "Close graphs",
+                    isProminent: true,
+                    action: closeGraph,
+                    isBordered: false
+                )
+            }
+        }
+        .animation(reduceMotion ? nil : EditorWorkspaceNavigation.animation, value: active)
+    }
+
+    private func accessoryLayer<Content: View>(
+        _ accessory: Accessory, active: Accessory, @ViewBuilder content: () -> Content
+    ) -> some View {
+        let isActive = accessory == active
+        return content()
+            .opacity(isActive ? 1 : 0)
+            .allowsHitTesting(isActive)
+            .accessibilityHidden(!isActive)
+    }
+
+    private func openGraph() {
+        GraphTip().invalidate(reason: .actionPerformed)
+        if activePanel == .textMotion {
+            activePanel = .textMotionGraph
+        } else if let section = activeGraphSection {
+            graphReturnPanel = activePanel
+            viewModel.openCandidateGraphSegment(in: section, effectID: activeEffectWorkspaceID)
+            if viewModel.graphSegment != nil {
+                activePanel = .graph
+            }
+        }
+    }
+
+    private func closeGraph() {
+        if activePanel == .textMotionGraph {
+            activePanel = .textMotion
+        } else {
+            viewModel.graphSegment = nil
+            activePanel = graphReturnPanel
         }
     }
 

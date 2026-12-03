@@ -768,6 +768,7 @@ struct EffectsWorkspaceView: View {
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
+        .modifier(SideEffectPagerScrollEdges())
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: usesSideWorkspace ? $sideListPage : $workspacePage)
         .scrollDisabled(effectDrag != nil)
@@ -1164,6 +1165,19 @@ private struct EffectPagerOpacityModifier: ViewModifier {
                     pageWidth: pageWidth
                 )
             )
+        }
+    }
+}
+
+/// The automatic edge effect can spread across the sidebar's fixed header.
+private struct SideEffectPagerScrollEdges: ViewModifier {
+    @Environment(\.editorUsesSideWorkspace) private var usesSideWorkspace
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), usesSideWorkspace {
+            content.scrollEdgeEffectHidden()
+        } else {
+            content
         }
     }
 }

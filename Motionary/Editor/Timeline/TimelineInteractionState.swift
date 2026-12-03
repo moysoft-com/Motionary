@@ -229,7 +229,9 @@ final class TimelineViewportState: ObservableObject {
 
 @MainActor
 final class TimelineScrollPresentationState: ObservableObject {
-    @Published private(set) var horizontalOffset: CGFloat = 0
+    @Published private var horizontalPresentation: (offset: CGFloat, hostedOrigin: CGFloat) = (0, 0)
+    var horizontalOffset: CGFloat { horizontalPresentation.offset }
+    var hostedHorizontalOffset: CGFloat { horizontalOffset - horizontalPresentation.hostedOrigin }
     @Published private(set) var verticalOffset: CGFloat = 0
     private var rulerSample: TimelineRulerSample?
     private weak var ruler: TimelineRulerSurface?
@@ -261,9 +263,11 @@ final class TimelineScrollPresentationState: ObservableObject {
         self.verticalOffset = verticalOffset
     }
 
-    func update(horizontalOffset: CGFloat) {
-        guard abs(self.horizontalOffset - horizontalOffset) >= 0.5 else { return }
-        self.horizontalOffset = horizontalOffset
+    func update(horizontalOffset: CGFloat, hostedOrigin: CGFloat = 0) {
+        guard abs(self.horizontalOffset - horizontalOffset) >= 0.5
+            || abs(horizontalPresentation.hostedOrigin - hostedOrigin) >= 0.5
+        else { return }
+        horizontalPresentation = (horizontalOffset, hostedOrigin)
     }
 }
 

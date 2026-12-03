@@ -34,6 +34,7 @@ enum TimelineTrackBackgroundRadius {
 }
 
 struct TimelineTrackRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let track: TimelineTrack
     let trackSnapshot: TimelineRenderTrackSnapshot?
     let sourceAudioCandidateURLs: [URL]
@@ -112,6 +113,7 @@ struct TimelineTrackRow: View {
                 onTrackDragEnded: onTrackDragEnded
             )
             .opacity(isFocusedTrack ? 1 : 0.55)
+            .animation(reduceMotion ? nil : EditorWorkspaceNavigation.animation, value: isFocusedTrack)
             .zIndex(300)
 
             if let backgroundRange = visibleTrackBackgroundRange {
@@ -132,6 +134,7 @@ struct TimelineTrackRow: View {
                     )
                     .contentShape(Rectangle())
                     .opacity(isFocusedTrack ? 1 : 0.35)
+                    .animation(reduceMotion ? nil : EditorWorkspaceNavigation.animation, value: isFocusedTrack)
                     .onTapGesture(perform: onTapEmptySpace)
             }
 
@@ -179,6 +182,10 @@ struct TimelineTrackRow: View {
                 )
                 .saturation(workspaceContext == nil || selectedClipID == item.id ? 1 : 0)
                 .opacity(workspaceContext == nil || selectedClipID == item.id ? 1 : 0.28)
+                .animation(
+                    reduceMotion ? nil : EditorWorkspaceNavigation.animation,
+                    value: workspaceContext == nil || selectedClipID == item.id
+                )
                 .opacity(track.isMuted ? 0.45 : 1)
                 .offset(x: centerPadding + CGFloat(item.timelineStart) * pixelsPerSecond)
             }
@@ -379,7 +386,7 @@ private struct TimelineTrackHeader: View {
     private var trackLabelOffset: CGFloat {
         TimelineTrackHeaderLayout(
             centerPadding: centerPadding,
-            horizontalOffset: scrollPresentationState.horizontalOffset
+            horizontalOffset: scrollPresentationState.hostedHorizontalOffset
         ).contentOffset
     }
 

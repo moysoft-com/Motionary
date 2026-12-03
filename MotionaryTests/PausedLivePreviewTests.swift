@@ -23,7 +23,7 @@ struct PreviewLayoutTests {
                         PreviewRendererView(playerLayer: presentation.playerLayer)
                         LivePreviewSurface(presentation: presentation)
                     }
-                }, controls: { Color.clear }, workspace: { Color.gray }
+                }, controls: { _, _ in Color.clear }, workspace: { Color.gray }
             )
         }
         let host = UIHostingController(rootView: content(wide: false))
@@ -363,13 +363,14 @@ struct WorkspaceTimelineTests {
                 keepsTimelineVisible: true, animatesWorkspaceChanges: true,
                 workspaceID: focused ? "inspector" : "timeline",
                 preview: { Color.black },
-                controls: {
+                controls: { viewportWidth, fullWidth in
                     CoreTimelineView(viewModel: model, pixelsPerSecond: zoomBinding,
                                      workspaceContext: focused ? TimelineWorkspaceContext(
                                         itemID: itemID, activeSection: .transform,
                                         activeEffectID: nil, graphSegment: nil,
                                         showsOnlySelectedTrack: compact
-                                     ) : nil)
+                                     ) : nil, hostedWidth: fullWidth)
+                        .modifier(TimelineViewportWidth(width: viewportWidth))
                 }, workspace: { Color.gray }
             )
             .frame(width: 1000, height: 500)
