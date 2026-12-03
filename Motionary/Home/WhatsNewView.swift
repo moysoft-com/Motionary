@@ -147,7 +147,7 @@ private struct WhatsNewAccentMesh: View {
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: scenePhase != .active)) { _ in
                     let elapsed = animationOrigin?.duration(to: .now).components
                     let seconds = Double(elapsed?.seconds ?? 0) + Double(elapsed?.attoseconds ?? 0) / 1e18
-                    let progress = min(max(seconds / entranceDuration, 0), 1)
+                    let progress = entranceProgress(at: seconds)
                     mesh(at: seconds, entrance: progress)
                 }
             }
@@ -177,6 +177,17 @@ private struct WhatsNewAccentMesh: View {
         }
     }
 
+    private func entranceProgress(at time: Double) -> Double {
+        let progress = min(max(time / entranceDuration, 0), 1)
+        // The haptic intensity rises to its peak at 0.53 s, then fades until 3.31 s.
+        // A smooth approximation of that envelope makes the reveal fastest at the haptic peak.
+        let peak = 0.5333333333333333 / 3.3068181818181817
+        if progress < peak {
+            return progress * progress / peak
+        }
+        return 1 - (1 - progress) * (1 - progress) / (1 - peak)
+    }
+
     private func mesh(at time: Double, entrance: Double) -> MeshGradient {
         // Both rows drift with independent phases and keep their order at every frame.
         let phase = Float(time * 0.65)
@@ -194,13 +205,7 @@ private struct WhatsNewAccentMesh: View {
             0.45, 0.33, 0.19, 0.12,
             0.13, 0.11, 0.08, 0.05
         ]
-        // Reveal the vertex colors diagonally inside a stationary, full-screen mesh.
-        let colors = levels.enumerated().map { index, level in
-            let delay = 0.12 * Double(index % 4) + 0.09 * Double(index / 4)
-            let progress = min(max((entrance - delay) / 0.36, 0), 1)
-            let intensity = progress * progress * (3 - 2 * progress)
-            return accent.opacity(strength * level * intensity)
-        }
+        let colors = levels.map { accent.opacity(strength * $0 * entrance) }
 
         return MeshGradient(
             width: 4,
