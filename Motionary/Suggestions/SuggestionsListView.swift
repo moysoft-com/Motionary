@@ -17,15 +17,18 @@ struct SuggestionsListView: View {
     @State private var editingSuggestion: Suggestion?
     @State private var pendingDeletion: Suggestion?
     @State private var confirmsAccountDeletion = false
+    @State private var initialComposerTitle: String
 
     init(
         opensComposer: Bool = false,
+        initialComposerTitle: String = "",
         searchText: Binding<String> = .constant(""),
         isSearchPresented: Binding<Bool> = .constant(false)
     ) {
         _searchText = searchText
         _isSearchPresented = isSearchPresented
         _presentedSheet = State(initialValue: opensComposer ? .add : nil)
+        _initialComposerTitle = State(initialValue: initialComposerTitle)
     }
 
     private var suggestionsRevision: [SuggestionRevision] {
@@ -235,10 +238,10 @@ struct SuggestionsListView: View {
 
     private var presentedContent: some View {
         suggestionsContent
-            .sheet(item: $presentedSheet) { destination in
+            .sheet(item: $presentedSheet, onDismiss: { initialComposerTitle = "" }) { destination in
                 switch destination {
                 case .add:
-                    AddSuggestionView(viewModel: viewModel)
+                    AddSuggestionView(viewModel: viewModel, initialTitle: initialComposerTitle)
                 }
             }
             .sheet(item: $editingSuggestion) { suggestion in

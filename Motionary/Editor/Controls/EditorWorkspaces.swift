@@ -788,7 +788,7 @@ struct EffectsWorkspaceView: View {
     private func effectList(isEnabled: Bool, canAddEffects: Bool) -> some View {
         EditorWorkspaceShell(
             title: "Effects",
-            systemImage: "wand.and.stars",
+            systemImage: "sparkles.2",
             isEnabled: isEnabled,
             emptyState: clip == nil
                 ? EditorWorkspaceEmptyState(title: "Select a clip", systemImage: "cursorarrow.click.2")
@@ -1016,7 +1016,6 @@ struct EffectsWorkspaceView: View {
             .scaleEffect(progress)
             .position(x: gapCenterX, y: size.height * 0.5)
             .allowsHitTesting(false)
-            .animation(.interactiveSpring(response: 0.2, dampingFraction: 0.82), value: progress)
     }
 
     private var effectPullToAddThreshold: CGFloat { 124 }
@@ -1107,15 +1106,15 @@ private struct EffectListDragState: Equatable {
 private struct EffectsWorkspaceEmptyState: View {
     var body: some View {
         VStack(spacing: 9) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 30, weight: .light))
-                .foregroundStyle(MotionaryTheme.accent)
-
+            Image(systemName: "tray")
+                .font(.system(size: 30))
+                .foregroundStyle(MotionaryTheme.textSecondary)
+            
             Text("No effects yet")
                 .font(MotionaryDesign.Typography.controlTitleStrong)
                 .foregroundStyle(MotionaryTheme.textPrimary)
 
-            Text("Add an effect to start shaping this layer.")
+            Text("Add an effect by tapping \"+\" or swiping left.")
                 .font(MotionaryDesign.Typography.pillLabel)
                 .foregroundStyle(MotionaryTheme.textSecondary)
                 .multilineTextAlignment(.center)
@@ -1587,26 +1586,52 @@ private struct EffectLibrarySheet: View {
                 }
 
                 ScrollView {
-                    if filteredModules.isEmpty {
-                        ContentUnavailableView.search(text: query)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, MotionaryDesign.Spacing.xxl)
-                    } else {
-                        EffectLibraryGlassGroup {
-                            LazyVGrid(columns: columns, spacing: MotionaryDesign.Spacing.xl) {
-                                ForEach(filteredModules) { module in
-                                    EffectLibraryTile(
-                                        module: module,
-                                        isSelected: selectedModuleID == module.id
-                                    ) {
-                                        selectedModuleID = selectedModuleID == module.id ? nil : module.id
+                    VStack(spacing: MotionaryDesign.Spacing.xxl) {
+                        if filteredModules.isEmpty {
+                            ContentUnavailableView.search(text: query)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, MotionaryDesign.Spacing.xxl)
+                        } else {
+                            EffectLibraryGlassGroup {
+                                LazyVGrid(columns: columns, spacing: MotionaryDesign.Spacing.xl) {
+                                    ForEach(filteredModules) { module in
+                                        EffectLibraryTile(
+                                            module: module,
+                                            isSelected: selectedModuleID == module.id
+                                        ) {
+                                            selectedModuleID = selectedModuleID == module.id ? nil : module.id
+                                        }
                                     }
                                 }
                             }
                         }
-                        .padding(.horizontal, MotionaryDesign.Spacing.xxl)
-                        .padding(.bottom, MotionaryDesign.Spacing.xxl)
+
+                        NavigationLink {
+                            SuggestionsListView(
+                                opensComposer: true,
+                                initialComposerTitle: String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+                            )
+                        } label: {
+                            HStack(spacing: MotionaryDesign.Spacing.lg) {
+                                Image(systemName: "lightbulb")
+                                    .foregroundStyle(MotionaryTheme.accent)
+                                Text("Got an effect in mind?")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(MotionaryTheme.textPrimary)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(MotionaryTheme.textSecondary)
+                            }
+                            .padding(EditorWorkspaceControlStyle.horizontalPadding)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(MotionaryDesign.Surface.control(), in: RoundedRectangle(cornerRadius: MotionaryDesign.Radius.panel, style: .continuous))
+                            .motionaryGlassEffect(in: RoundedRectangle(cornerRadius: MotionaryDesign.Radius.panel, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
                     }
+                    .padding(.horizontal, MotionaryDesign.Spacing.xxl)
+                    .padding(.bottom, MotionaryDesign.Spacing.xxl)
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)

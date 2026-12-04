@@ -137,11 +137,6 @@ struct RemoveBackgroundWorkspaceView: View {
                     EditorWorkspaceOnOffControl(title: "Invert cutout", isOn: settings.isInverted) {
                         viewModel.setSelectedBackgroundRemovalSettings(isInverted: $0)
                     }
-                } else {
-                    EditorWorkspaceMessage(
-                        text: "Isolate a subject automatically, key out a color, or draw your own cutout.",
-                        systemImage: "person.crop.square"
-                    )
                 }
             }
         }

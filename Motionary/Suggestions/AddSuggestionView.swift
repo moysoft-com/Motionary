@@ -12,6 +12,11 @@ struct AddSuggestionView: View {
     @State private var acceptsCommunityStandards = false
     @FocusState private var focusedField: Field?
 
+    init(viewModel: SuggestionsViewModel, initialTitle: String = "") {
+        self.viewModel = viewModel
+        _title = State(initialValue: initialTitle)
+    }
+
     private enum Field {
         case title
         case description

@@ -108,16 +108,6 @@ struct GlassPanelModifier<S: Shape>: ViewModifier {
 }
 
 extension View {
-    /// Uses native Liquid Glass where available and standard system material on earlier iOS versions.
-    @ViewBuilder
-    func motionaryGlassEffect<S: Shape>(in shape: S) -> some View {
-        if #available(iOS 26.0, *) {
-            glassEffect(.regular, in: shape)
-        } else {
-            background(.regularMaterial, in: shape)
-        }
-    }
-    
     @ViewBuilder
     func motionaryInteractiveGlassEffect<S: Shape>(in shape: S) -> some View {
         if #available(iOS 26.0, *) {

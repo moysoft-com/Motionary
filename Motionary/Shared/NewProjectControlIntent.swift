@@ -10,6 +10,7 @@ enum MotionaryControlDestination: String, AppEnum {
 }
 
 struct NewProjectControlIntent: OpenIntent {
+    static let controlKind = "com.moysoft.motionary.new-project"
     static let title: LocalizedStringResource = "New Project"
 
     @Parameter(title: "Action")

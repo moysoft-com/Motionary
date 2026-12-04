@@ -24,6 +24,7 @@ private struct ProjectProvider: TimelineProvider {
 
 private struct ProjectTile: View {
     let project: WidgetProject
+    private let posterShape = RoundedRectangle(cornerRadius: 9)
 
     private var poster: UIImage? {
         guard let filename = project.posterFile, let directory = WidgetSnapshot.directory else { return nil }
@@ -31,8 +32,9 @@ private struct ProjectTile: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .center, spacing: 7) {
             GeometryReader { geometry in
+                let poster = poster
                 ZStack {
                     Rectangle().fill(.secondary.opacity(0.13))
                     if let poster {
@@ -40,13 +42,19 @@ private struct ProjectTile: View {
                             .resizable()
                             .scaledToFill()
                             .frame(width: geometry.size.width, height: geometry.size.height)
-                    } else {
-                        Image(systemName: "film.stack").font(.title2).foregroundStyle(.secondary)
                     }
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .clipped()
-                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .clipShape(posterShape)
+                .overlay {
+                    if poster != nil {
+                        Color.clear
+                            .motionaryGlassEffect(in: posterShape, materialFallback: false)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
             }
             Text(project.title).font(.caption.weight(.semibold)).lineLimit(1)
         }
@@ -60,8 +68,16 @@ private struct ProjectWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(family == .systemSmall ? "Continue Editing" : "Recent Projects")
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+            HStack {
+                Text(family == .systemSmall ? "Continue Editing" : "Recent Projects")
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+                Spacer()
+                Image("MotionarySF")
+                    .font(.system(size: 16, weight: .semibold))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Color(red: 0.44, green: 0.84, blue: 1))
+                    .accessibilityHidden(true)
+            }
             if entry.projects.isEmpty {
                 Link(destination: URL(string: "motionary://new-project")!) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -73,19 +89,29 @@ private struct ProjectWidgetView: View {
                 GeometryReader { geometry in
                     let projects = Array(entry.projects.prefix(family == .systemSmall ? 1 : 3))
                     let tileWidth = max(0, (geometry.size.width - CGFloat(projects.count - 1) * 10) / CGFloat(projects.count))
-                    HStack(spacing: 10) {
-                        ForEach(projects) { project in
-                            Link(destination: URL(string: "motionary://project/\(project.id.uuidString)")!) {
-                                ProjectTile(project: project)
-                            }
-                            .frame(width: tileWidth, height: geometry.size.height)
+                    if #available(iOS 26.0, *), projects.count > 1 {
+                        GlassEffectContainer(spacing: 10) {
+                            projectTiles(projects, width: tileWidth, height: geometry.size.height)
                         }
+                    } else {
+                        projectTiles(projects, width: tileWidth, height: geometry.size.height)
                     }
                 }
             }
         }
         .containerBackground(.background, for: .widget)
-        .privacySensitive()
+    }
+
+    private func projectTiles(_ projects: [WidgetProject], width: CGFloat, height: CGFloat) -> some View {
+        HStack(spacing: 10) {
+            ForEach(projects) { project in
+                Link(destination: URL(string: "motionary://project/\(project.id.uuidString)")!) {
+                    ProjectTile(project: project)
+                }
+                .privacySensitive()
+                .frame(width: width, height: height)
+            }
+        }
     }
 }
 
@@ -103,9 +129,13 @@ private struct ProjectWidget: Widget {
 
 private struct NewProjectControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.moysoft.motionary.new-project") {
+        StaticControlConfiguration(kind: NewProjectControlIntent.controlKind) {
             ControlWidgetButton(action: NewProjectControlIntent()) {
-                Label("New Project", systemImage: "plus.square")
+                Label {
+                    Text("New Project")
+                } icon: {
+                    Image("MotionaryNewProjectSF", bundle: .main)
+                }
             }
         }
         .displayName("New Project")

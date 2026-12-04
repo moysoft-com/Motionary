@@ -11,6 +11,9 @@
 		B5A000000000000000000003 /* MotionaryWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5A000000000000000000004; };
 		B5A000000000000000000005 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5A000000000000000000006; };
 		B5A000000000000000000007 /* NewProjectControlIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5A000000000000000000008; };
+		C5A000000000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C5A000000000000000000002 /* Assets.xcassets */; };
+		C5A000000000000000000004 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C5A000000000000000000002 /* Assets.xcassets */; };
+		C5A000000000000000000005 /* MotionaryGlassEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A000000000000000000006 /* MotionaryGlassEffect.swift */; };
 		1E0146AF1000000000000001 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E0146AF1000000000000004 /* ShareViewController.swift */; };
 		1E0146AF1000000000000002 /* Motionary/Shared/MotionaryShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E0146AF1000000000000005 /* Motionary/Shared/MotionaryShareInbox.swift */; };
 		1E0146AF1000000000000003 /* MotionaryShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 1E0146AF1000000000000006 /* MotionaryShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -77,6 +80,7 @@
 		B5A000000000000000000004 /* MotionaryWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionaryWidgets.swift; sourceTree = "<group>"; };
 		B5A000000000000000000006 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motionary/Shared/WidgetSnapshot.swift; sourceTree = SOURCE_ROOT; };
 		B5A000000000000000000008 /* NewProjectControlIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motionary/Shared/NewProjectControlIntent.swift; sourceTree = SOURCE_ROOT; };
+		C5A000000000000000000006 /* MotionaryGlassEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motionary/Shared/MotionaryGlassEffect.swift; sourceTree = SOURCE_ROOT; };
 		1E0146AF1000000000000004 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		1E0146AF1000000000000005 /* Motionary/Shared/MotionaryShareInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motionary/Shared/MotionaryShareInbox.swift; sourceTree = SOURCE_ROOT; };
 		1E0146AF1000000000000006 /* MotionaryShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MotionaryShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -154,7 +158,8 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		B5A00000000000000000000B /* MotionaryWidgets */ = {isa = PBXGroup; children = (B5A000000000000000000004, B5A000000000000000000006, B5A000000000000000000008, ); path = MotionaryWidgets; sourceTree = "<group>"; };
+		B5A00000000000000000000B /* MotionaryWidgets */ = {isa = PBXGroup; children = (B5A000000000000000000004, B5A000000000000000000006, B5A000000000000000000008, C5A000000000000000000002 /* Assets.xcassets */, ); path = MotionaryWidgets; sourceTree = "<group>"; };
+		C5A000000000000000000002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1E0146AF100000000000000C /* MotionaryShare */ = {
 			isa = PBXGroup;
 			children = (
@@ -217,7 +222,7 @@
 		B5A00000000000000000000A /* MotionaryWidgets */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = B5A00000000000000000000C;
-			buildPhases = (B5A00000000000000000000D, );
+			buildPhases = (B5A00000000000000000000D, C5A000000000000000000003 /* Resources */, );
 			buildRules = ();
 			dependencies = ();
 			name = MotionaryWidgets;
@@ -396,10 +401,19 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		C5A000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C5A000000000000000000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		8C70C7B92D7225A60070BD08 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C5A000000000000000000004 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -428,7 +442,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		B5A00000000000000000000D /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B5A000000000000000000003, B5A000000000000000000005, B5A000000000000000000007, ); runOnlyForDeploymentPostprocessing = 0; };
+		B5A00000000000000000000D /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B5A000000000000000000003, B5A000000000000000000005, B5A000000000000000000007, C5A000000000000000000005 /* MotionaryGlassEffect.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
 		1E0146AF100000000000000F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;

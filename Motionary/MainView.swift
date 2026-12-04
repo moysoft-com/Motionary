@@ -5,6 +5,7 @@ import FirebaseCore
 import SwiftUI
 import TipKit
 import UIKit
+import WidgetKit
 
 private final class MotionaryAppAttestProviderFactory: NSObject, AppCheckProviderFactory {
     func createProvider(with app: FirebaseApp) -> AppCheckProvider? {
@@ -71,6 +72,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         if let shortcut = launchOptions?[.shortcutItem] as? UIApplicationShortcutItem {
             HomeScreenActions.shared.receive(shortcut)
         }
+        ControlCenter.shared.reloadControls(ofKind: NewProjectControlIntent.controlKind)
         return true
     }
 

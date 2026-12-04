@@ -264,7 +264,9 @@ struct CoreTimelineLayout: View {
             onScrubEnd: { viewModel.endScrub(at: $0) },
             onPullToAddChanged: { pullToAddDistance = showsOnlySelectedTrack ? 0 : $0 },
             onPullToAddEnded: { shouldAddLayer in
-                pullToAddDistance = 0
+                withAnimation(.interactiveSpring(response: 0.2, dampingFraction: 0.82)) {
+                    pullToAddDistance = 0
+                }
                 if shouldAddLayer && !showsOnlySelectedTrack {
                     viewModel.addLayer()
                 }
@@ -354,10 +356,9 @@ struct CoreTimelineLayout: View {
                     .fill(progress >= 1 ? MotionaryTheme.accent : Color.gray)
             }
             .opacity(min(max((progress - 0.18) / 0.82, 0), 1))
-            .scaleEffect(0 + progress)
+            .scaleEffect(progress)
             .position(x: size.width * 0.5, y: gapCenterY)
             .allowsHitTesting(false)
-            .animation(.interactiveSpring(response: 0.2, dampingFraction: 0.82), value: progress)
             .onChange(of: progress >= 1) { wasReady, isReady in
                 guard !wasReady, isReady else { return }
                 DispatchQueue.main.async {

@@ -1062,9 +1062,15 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
                 )
             }
             lastRulerScrollY = scrollY
+            // Bottom bounce is temporary: let the ruler follow it without
+            // changing the collapse state that belongs to the resting offset.
+            let bottomOverscroll = max(scrollView.contentOffset.y - maxY, 0)
+            let presentedCollapseOffset = min(
+                rulerCollapseOffset + bottomOverscroll, TimelineRulerSample.collapseDistance
+            )
             parent.scrollPresentationState?.presentRuler(TimelineRulerSample(
                 horizontalOffset: min(max(presentedX, 0), CGFloat(parent.maximumTimelineTime) * scale),
-                collapseOffset: rulerCollapseOffset,
+                collapseOffset: presentedCollapseOffset,
                 pixelsPerSecond: scale,
                 duration: parent.duration
             ), animated: animatesRulerSnap)
