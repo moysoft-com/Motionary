@@ -1,5 +1,6 @@
 // Regression coverage for timeline gesture intent, ownership, and cancellation.
 
+import AVFoundation
 import Combine
 import SwiftUI
 import Testing
@@ -739,6 +740,43 @@ struct TimelineGestureTests {
     }
 
     @MainActor
+    @Test func timelineHoldsThePlayheadUntilThePlayerClockAdvancesFromIt() {
+        let playback = PlaybackState()
+        playback.currentTime = 2
+        let player = TimelineClockPlayer()
+        let coordinator = TimelineScrollContainer(
+            pixelsPerSecond: .constant(88), currentTime: 2, duration: 10, contentRevision: 0,
+            contentSize: CGSize(width: 1180, height: 200), isScrollDisabled: false,
+            playbackState: playback, playerProvider: { player },
+            onScrubStart: {}, onScrubChanged: { _ in }, onScrubEnd: { _ in },
+            onPullToAddChanged: { _ in }, onPullToAddEnded: { _ in }
+        ) { Color.clear }.makeCoordinator()
+        let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
+        scroll.contentSize = CGSize(width: 1180, height: 200)
+        scroll.contentOffset.x = 176
+        coordinator.attach(to: scroll)
+        defer { coordinator.stopInteractions(in: scroll) }
+        let layer = coordinator.hostingController.view.layer
+
+        playback.isPlaying = true
+        player.reportedTime = CMTime(value: 132, timescale: 60)
+        coordinator.handlePlaybackFrame(refreshInterval: 1 / 60)
+        #expect(scroll.contentOffset.x == 176)
+        #expect(layer.animation(forKey: TimelinePlaybackMotion.animationKey) == nil)
+
+        player.reportedStatus = .playing
+        coordinator.handlePlaybackFrame(refreshInterval: 1 / 60)
+        #expect(scroll.contentOffset.x == 176)
+        #expect(layer.animation(forKey: TimelinePlaybackMotion.animationKey) == nil)
+
+        player.reportedTime = CMTime(value: 1206, timescale: 600)
+        coordinator.handlePlaybackFrame(refreshInterval: 1 / 60)
+        #expect(scroll.contentOffset.x > 176)
+        #expect(abs(scroll.contentOffset.x - 176.88) < 0.5)
+        #expect(layer.animation(forKey: TimelinePlaybackMotion.animationKey) != nil)
+    }
+
+    @MainActor
     @Test func playRequestDiscardsMomentumAndLateScrubEndCallbacks() {
         let playback = PlaybackState()
         var events: [String] = []
@@ -785,6 +823,19 @@ struct TimelineGestureTests {
             onPullToAddChanged: { _ in }, onPullToAddEnded: { _ in }
         ) { Color.clear }.makeCoordinator()
     }
+}
+
+private final class TimelineClockPlayer: AVPlayer, @unchecked Sendable {
+    var reportedStatus: TimeControlStatus = .waitingToPlayAtSpecifiedRate
+    var reportedTime = CMTime.zero
+
+    override var timeControlStatus: TimeControlStatus { reportedStatus }
+    override var rate: Float {
+        get { 1 }
+        set {}
+    }
+
+    override func currentTime() -> CMTime { reportedTime }
 }
 
 // Track calls that cancel UIKit's existing deceleration / bounce animation.

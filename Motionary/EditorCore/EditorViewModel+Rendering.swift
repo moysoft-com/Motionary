@@ -296,7 +296,7 @@ extension EditorViewModel {
                 renderSessionID: UUID(),
                 displayPixelSize: previewDisplayPixelSize,
                 onAudioReady: { [weak self] in
-                    Task { @MainActor in self?.schedulePreparedAudioRefresh() }
+                    Task { @MainActor in self?.schedulePreparedMediaRefresh() }
                 }
             )
             guard !Task.isCancelled, generation == previewGeneration else { return }
@@ -398,6 +398,9 @@ extension EditorViewModel {
                 pendingPreviewInvalidation.subtract(invalidation)
                 previewProgress = 1
                 resetPreviewRecoveryAttempts()
+                if prepared.topologyWasRebuilt {
+                    recoverMissingSmoothMotion(in: prepared)
+                }
                 if synchronizedFrame, !isPlaying, !pendingPlaybackResumeAfterPreviewRebuild {
                     // A completed seek does not mean AVPlayerLayer has
                     // displayed the new item yet. Keep the prior image until
@@ -442,6 +445,7 @@ extension EditorViewModel {
                     prerollPausedPreviewIfReady()
                 }
             } else {
+                cancelSmoothMotionRecovery()
                 replacePreviewPlayer(with: nil)
                 updateCurrentTime(seekTime)
                 isPlaying = false
@@ -483,20 +487,21 @@ extension EditorViewModel {
         previewProgress = max(previewProgress, progress)
     }
 
-    private func schedulePreparedAudioRefresh() {
-        guard !previewIsSuspended, previewAudioRefreshTask == nil else { return }
-        previewAudioRefreshTask = Task { [weak self] in
+    func schedulePreparedMediaRefresh() {
+        guard !previewIsSuspended, preparedMediaRefreshTask == nil else { return }
+        preparedMediaRefreshTask = Task { [weak self] in
             defer {
-                if !Task.isCancelled { self?.previewAudioRefreshTask = nil }
+                if !Task.isCancelled { self?.preparedMediaRefreshTask = nil }
             }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(180)) }
                 catch { return }
                 guard let self, !self.previewIsSuspended else { return }
-                // Audio may finish in the middle of an edit or playback.
+                // Prepared media can finish in the middle of an edit or playback.
                 // Replacing the player item then would interrupt the gesture.
                 guard !self.isPlaying, !self.isScrubbing, !self.isRenderingPreview,
                     !self.playbackState.isStartingPlayback, self.rebuildTask == nil,
+                    self.analysisState == nil, !self.isExporting,
                     self.interactiveEditSnapshot == nil, self.workspaceScrollOwners.isEmpty
                 else { continue }
                 self.schedulePreviewRebuild(seekTo: self.currentTime, delay: false,

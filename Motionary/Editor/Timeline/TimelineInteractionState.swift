@@ -43,17 +43,19 @@ enum TimelineScrollSynchronizationPolicy {
 /// playback speed. An explicit seek establishes a new anchor immediately.
 struct TimelinePlaybackPosition {
     private(set) var time: Double
-    private var timestamp: CFTimeInterval
+    private var timestamp: CFTimeInterval?
     private var forwardCorrection: (time: Double, timestamp: CFTimeInterval)?
 
-    init(time: Double, timestamp: CFTimeInterval) {
+    init(time: Double, timestamp: CFTimeInterval? = nil) {
         self.time = time
         self.timestamp = timestamp
     }
 
+    var hasClockSample: Bool { timestamp != nil }
+
     mutating func accept(_ sample: Double, at now: CFTimeInterval, frameDuration: Double) -> Double {
         let advance = sample - time
-        let elapsed = max(now - timestamp, 0)
+        let elapsed = max(now - (timestamp ?? now), 0)
         guard advance >= 0 else {
             forwardCorrection = nil
             return time
@@ -72,6 +74,7 @@ struct TimelinePlaybackPosition {
             return time
         }
         forwardCorrection = nil
+        guard advance > 0 || timestamp != nil else { return time }
         time = sample
         timestamp = now
         return time

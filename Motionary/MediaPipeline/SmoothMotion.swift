@@ -111,7 +111,7 @@ enum SmoothMotion {
         guard let output = cacheURL(source: source, recipe: recipe) else {
             throw SmoothMotionError.incompatibleSource
         }
-        if FileManager.default.fileExists(atPath: output.path) { return output }
+        if await isUsableVideo(output) { return output }
 
         let job = Task.detached(priority: .userInitiated) {
             try await write(source: source, recipe: recipe, output: output, progress: progress)
@@ -125,6 +125,16 @@ enum SmoothMotion {
 }
 
 private extension SmoothMotion {
+    static func isUsableVideo(_ url: URL) async -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path),
+            let metadata = try? await MediaAssetCache.shared.metadata(for: url),
+            let track = metadata.videoTrack, let size = metadata.naturalSize,
+            size.width > 0, size.height > 0,
+            let range = try? await track.load(.timeRange)
+        else { return false }
+        return range.duration.isNumeric && range.duration > .zero
+    }
+
     static func write(
         source: URL, recipe: SmoothMotionRecipe, output: URL, progress: @escaping @Sendable (Double) async -> Void
     ) async throws -> URL {
@@ -194,6 +204,10 @@ private extension SmoothMotion {
             try files.moveItem(at: scratch, to: output)
         } catch {
             guard files.fileExists(atPath: output.path) else { throw error }
+            if !(await isUsableVideo(output)) {
+                try Task.checkCancellation()
+                _ = try files.replaceItemAt(output, withItemAt: scratch)
+            }
         }
         await progress(1)
         return output

@@ -1247,9 +1247,15 @@ struct PreviewRebuildTests {
         #expect(model.livePreviewPresentation.frame === buffer)
         #expect(model.playbackState.isStartingPlayback)
         #expect(!model.isScrubbing)
+        for _ in 0..<100 where player.pendingSeekCount == 0 { await Task.yield() }
+        let seek = try #require(player.seekRequests.first)
+        #expect(seek.time == 0)
+        #expect(seek.tolerance == 0)
+        #expect(model.livePreviewPresentation.frame === buffer)
+        player.completeSeek(at: 0, finished: true)
         for _ in 0..<100 where player.playCalls == 0 { await Task.yield() }
         #expect(player.playCalls == 1)
-        #expect(player.seekRequests.isEmpty)
+        #expect(player.seekRequests.count == 1)
         #expect(model.livePreviewPresentation.frame == nil)
         withExtendedLifetime(observation) {}
     }

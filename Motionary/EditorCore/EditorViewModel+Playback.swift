@@ -42,8 +42,9 @@ extension EditorViewModel {
         rebuildTask = nil
         previewRecoveryTask?.cancel()
         previewRecoveryTask = nil
-        previewAudioRefreshTask?.cancel()
-        previewAudioRefreshTask = nil
+        preparedMediaRefreshTask?.cancel()
+        preparedMediaRefreshTask = nil
+        cancelSmoothMotionRecovery()
         cancelInteractivePreviewRebuild()
         replacePreviewPlayer(with: nil)
         renderService.livePreviewState.setInteractiveQualityOverride(false)
@@ -132,8 +133,9 @@ extension EditorViewModel {
         rebuildTask = nil
         previewRecoveryTask?.cancel()
         previewRecoveryTask = nil
-        previewAudioRefreshTask?.cancel()
-        previewAudioRefreshTask = nil
+        preparedMediaRefreshTask?.cancel()
+        preparedMediaRefreshTask = nil
+        cancelSmoothMotionRecovery()
         stopPlaybackWatchdog()
         scrubSeekTask?.cancel()
         scrubSeekTask = nil

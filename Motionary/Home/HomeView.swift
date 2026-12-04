@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 private struct ProjectEditorSelection: Identifiable, Equatable {
     let project: Project
-    let initialContent: ProjectContent
+    let initialContent: ProjectContent?
 
     var id: UUID { project.id }
 }
@@ -397,7 +397,7 @@ struct HomeView: View {
         guard let project = projectStore.projects.first(where: { $0.id == id }) else { return }
         dismissProjectSearch()
         selectedProject = ProjectEditorSelection(
-            project: project, initialContent: projectStore.bestAvailableContent(for: project)
+            project: project, initialContent: projectStore.cachedContent(for: project.id)
         )
     }
 

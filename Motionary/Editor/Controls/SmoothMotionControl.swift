@@ -5,6 +5,19 @@ struct SmoothMotionControl: View {
     let item: MediaTimelineItem
     let isEditable: Bool
 
+    private var previewStatus: SmoothMotionPreviewStatus? {
+        item.usesSmoothMotion ? viewModel.smoothMotionPreviewStatus[item.id] : nil
+    }
+
+    private var title: String {
+        switch previewStatus {
+        case .preparing: "Preparing…"
+        case .updating: "Updating…"
+        case .unavailable: "Unavailable"
+        case nil: item.usesSmoothMotion ? item.smoothMotionMode.title : "Off"
+        }
+    }
+
     var body: some View {
         Menu {
             ForEach(SmoothMotionMode.allCases, id: \.self) { mode in
@@ -12,12 +25,13 @@ struct SmoothMotionControl: View {
                     EditorHaptics.tap()
                     viewModel.prepareSmoothMotion(for: item.id, mode: mode)
                 } label: {
-                    if item.usesSmoothMotion && item.smoothMotionMode == mode {
+                        if item.usesSmoothMotion && item.smoothMotionMode == mode && previewStatus == nil {
                         Label(mode.title, systemImage: "checkmark")
                     } else {
                         Text(mode.title)
                     }
                 }
+                    .disabled(mode == item.smoothMotionMode && (previewStatus == .preparing || previewStatus == .updating))
             }
             if item.usesSmoothMotion {
                 Divider()
@@ -32,7 +46,7 @@ struct SmoothMotionControl: View {
                     .font(MotionaryDesign.Typography.controlTitleStrong)
                     .foregroundStyle(.primary)
                 Spacer()
-                Text(item.usesSmoothMotion ? item.smoothMotionMode.title : "Off")
+                Text(title)
                     .font(MotionaryDesign.Typography.pillLabel)
                     .foregroundStyle(item.usesSmoothMotion ? MotionaryTheme.accent : MotionaryTheme.textSecondary)
             }

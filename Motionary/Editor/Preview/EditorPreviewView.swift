@@ -30,6 +30,11 @@ struct CorePreviewSection: View {
 
                         if viewModel.player == nil && viewModel.previewContentRevision == 0 {
                             openingPlaceholder
+                            if viewModel.isRenderingPreview {
+                                ProgressView()
+                                    .accessibilityLabel("Preparing preview")
+                                    .allowsHitTesting(false)
+                            }
                         }
 
                         PreviewRendererView(playerLayer: viewModel.livePreviewPresentation.playerLayer)
@@ -49,6 +54,12 @@ struct CorePreviewSection: View {
                     .clipped()
                     .position(x: canvasRect.midX, y: canvasRect.midY)
 
+                    Rectangle()
+                        .stroke(.gray.opacity(0.3), lineWidth: 0.5)
+                        .frame(width: canvasRect.width, height: canvasRect.height)
+                        .position(x: canvasRect.midX, y: canvasRect.midY)
+                        .allowsHitTesting(false)
+
                     if !viewModel.screenRecordingPreview.hidesCanvasOverlays {
                         PreviewTransformCanvas(
                             viewModel: viewModel,
@@ -56,12 +67,6 @@ struct CorePreviewSection: View {
                         )
                         .frame(width: geometry.size.width, height: geometry.size.height)
                     }
-
-                    Rectangle()
-                        .stroke(.gray.opacity(0.3), lineWidth: 0.5)
-                        .frame(width: canvasRect.width, height: canvasRect.height)
-                        .position(x: canvasRect.midX, y: canvasRect.midY)
-                        .allowsHitTesting(false)
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .onChange(of: canvasRect, initial: true) { _, rect in

@@ -18,9 +18,10 @@ struct EditorBusyOverlay: View {
     }
 
     var body: some View {
+        let isBlocking = showsOverlay && viewModel.shouldPresentBusyOverlay
         GeometryReader { geometry in
             ZStack {
-                if showsOverlay, let title = viewModel.longRunningTaskTitle {
+                if isBlocking, let title = viewModel.longRunningTaskTitle {
                     ZStack {
                         Color.black.opacity(0.62)
                             .ignoresSafeArea()
@@ -67,6 +68,7 @@ struct EditorBusyOverlay: View {
                 }
             }
         }
+        .allowsHitTesting(isBlocking)
         .onReceive(NotificationCenter.default.publisher(for: DepthBakeStore.preparationProgress)
             .receive(on: DispatchQueue.main)) { notification in
             viewModel.handleDepthPreparationProgress(notification)
@@ -74,7 +76,7 @@ struct EditorBusyOverlay: View {
         .task(id: busyKey) {
             showsOverlay = false
             guard viewModel.shouldPresentBusyOverlay else { return }
-            try? await Task.sleep(nanoseconds: overlayDelay)
+            try? await Task.sleep(for: .milliseconds(650))
             guard !Task.isCancelled, viewModel.shouldPresentBusyOverlay else { return }
             showsOverlay = true
         }
@@ -85,12 +87,7 @@ struct EditorBusyOverlay: View {
         if exportState.isExporting { return "export" }
         if viewModel.isImporting { return "import" }
         if let kind = viewModel.analysisState?.kind { return kind.rawValue }
-        if viewModel.isInitialPreviewLoadBlocking { return "preview" }
         return "idle"
-    }
-
-    private var overlayDelay: UInt64 {
-        return viewModel.isInitialPreviewLoadBlocking ? 180_000_000 : 650_000_000
     }
 }
 

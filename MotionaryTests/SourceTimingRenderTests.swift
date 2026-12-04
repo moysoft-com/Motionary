@@ -52,6 +52,115 @@ struct PlayerFrameProbe {
 @Suite(.serialized)
 struct SourceTimingRenderTests {
     @MainActor
+    @Test(arguments: [false, true])
+    func openingWithMissingOrUnreadableSmoothMotionRestoresThePreview(corruptCache: Bool) async throws {
+        let source = try await makeVideo(width: 320, height: 192, movingMarker: true)
+        let store = ProjectStore()
+        let projectID = UUID()
+        let folder = store.projectFolderURL(for: projectID)
+        defer {
+            try? FileManager.default.removeItem(at: source)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let video = TimelineClip(name: "Moving marker", source: ClipSource(
+            url: source, mediaType: .video, originalDuration: 4, naturalSize: CGSizeValue(width: 320, height: 192)),
+            timelineStart: 0, sourceRange: TimeRangeValue(start: 0, duration: 0.4))
+        let frameRate: Int32 = 60
+        var project = EditorProject(title: "Restore Smooth Motion",
+            renderSettings: RenderSettings(width: 320, height: 192, frameRate: frameRate),
+            tracks: [TimelineTrack(name: "Video", kind: .visual, clips: [video])])
+        guard case .media(var clip) = project.item(id: video.id) else {
+            Issue.record("Expected a video clip")
+            return
+        }
+        clip.usesSmoothMotion = true
+        clip.smoothMotionMode = .opticalFlow
+        project.replaceItem(id: clip.id, with: .media(clip))
+        let recipe = clip.smoothMotionRecipe(frameRate: frameRate)
+        defer {
+            if let cached = SmoothMotion.cachedURL(source: source, recipe: recipe) {
+                try? FileManager.default.removeItem(at: cached)
+            }
+        }
+        if corruptCache {
+            let cached = try await SmoothMotion.prepare(source: source, recipe: recipe, progress: { _ in })
+            try Data("Invalid movie".utf8).write(to: cached, options: .atomic)
+        }
+        try await store.repository.save(ProjectContent(editorProject: project), projectID: projectID)
+        let saved = try await store.repository.load(projectID: projectID).content
+        let model = EditorViewModel(projectID: projectID, projectStore: store, initialContent: saved)
+        defer { model.suspendPreview() }
+
+        func installedPreparedMotion() -> Bool {
+            let instruction = model.player?.currentItem?.videoComposition?.instructions.first
+                as? MotionaryVideoCompositionInstruction
+            return instruction?.clips.first?.temporalSource?.activeSmoothMotion != nil
+        }
+        model.start()
+        model.isRenderingPreview = true
+        #expect(!model.shouldPresentBusyOverlay)
+        #expect(!model.isPerformingLongTask)
+        let deadline = ContinuousClock.now + .seconds(25)
+        while ContinuousClock.now < deadline,
+            !installedPreparedMotion() || model.smoothMotionPreviewStatus[clip.id] != nil
+        {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(installedPreparedMotion())
+        #expect(model.smoothMotionPreviewStatus[clip.id] == nil)
+    }
+
+    @MainActor
+    @Test(arguments: [false, true])
+    func playImmediatelyAfterOpeningSavedVideo(usesSmoothMotion: Bool) async throws {
+        let url = try await makeVideo(width: 320, height: 192, movingMarker: true)
+        let store = ProjectStore()
+        let projectID = UUID()
+        let folder = store.projectFolderURL(for: projectID)
+        defer {
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let video = TimelineClip(name: "Moving marker", source: ClipSource(
+            url: url, mediaType: .video, originalDuration: 4, naturalSize: CGSizeValue(width: 320, height: 192)),
+            timelineStart: 0, sourceRange: TimeRangeValue(start: 0, duration: 2))
+        let frameRate: Int32 = 60
+        var project = EditorProject(title: "Reopened video",
+            renderSettings: RenderSettings(width: 320, height: 192, frameRate: frameRate),
+            tracks: [TimelineTrack(name: "Video", kind: .visual, clips: [video])])
+        var prepared: URL?
+        defer { if let prepared { try? FileManager.default.removeItem(at: prepared) } }
+        if usesSmoothMotion {
+            guard case .media(var clip) = project.item(id: video.id) else {
+                Issue.record("Expected a video clip")
+                return
+            }
+            clip.usesSmoothMotion = true
+            clip.smoothMotionMode = .opticalFlow
+            project.replaceItem(id: clip.id, with: .media(clip))
+            let recipe = clip.smoothMotionRecipe(frameRate: frameRate)
+            prepared = try await SmoothMotion.prepare(source: url, recipe: recipe, progress: { _ in })
+        }
+        try await store.repository.save(ProjectContent(editorProject: project), projectID: projectID)
+        let saved = try await store.repository.load(projectID: projectID).content
+        let model = EditorViewModel(projectID: projectID, projectStore: store, initialContent: saved)
+        defer { model.suspendPreview() }
+        let recoveryGeneration = model.previewRecoveryGeneration
+
+        model.start()
+        model.togglePlayback()
+        #expect(model.pendingPlaybackResumeAfterPreviewRebuild)
+
+        let deadline = ContinuousClock.now + .seconds(8)
+        while ContinuousClock.now < deadline, model.currentTime < 0.25 || (model.lastPreviewRenderedTimelineTime ?? 0) < 0.2 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(model.currentTime >= 0.25)
+        #expect((model.lastPreviewRenderedTimelineTime ?? 0) >= 0.2)
+        #expect(model.previewRecoveryGeneration == recoveryGeneration)
+    }
+
+    @MainActor
     @Test(arguments: SmoothMotionMode.allCases)
     func smoothMotionProducesDistinctIntermediateFramesInPreviewAndExport(mode: SmoothMotionMode) async throws {
         let url = try await makeVideo(width: 320, height: 192, movingMarker: true)

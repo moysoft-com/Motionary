@@ -157,10 +157,6 @@ final class ProjectStore: ObservableObject {
         contentCache[projectID]
     }
 
-    func bestAvailableContent(for project: Project) -> ProjectContent {
-        contentCache[project.id] ?? ProjectContent(editorProject: EditorProject.empty(title: project.title))
-    }
-
     func warmContent(for project: Project) {
         guard contentCache[project.id] == nil,
             contentWarmupTasks[project.id] == nil

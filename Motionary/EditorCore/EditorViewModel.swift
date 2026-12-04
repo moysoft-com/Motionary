@@ -202,7 +202,7 @@ final class EditorViewModel: ObservableObject {
     var previewPlaybackStatusObservation: NSKeyValueObservation?
     var previewItemNotificationObservers: [NSObjectProtocol] = []
     var previewRecoveryTask: Task<Void, Never>?
-    var previewAudioRefreshTask: Task<Void, Never>?
+    var preparedMediaRefreshTask: Task<Void, Never>?
     var playbackWatchdogTask: Task<Void, Never>?
     var effectRenderDiagnosticsHandlerToken: UUID?
     var wasPlayingBeforeScrub = false
@@ -223,6 +223,9 @@ final class EditorViewModel: ObservableObject {
     var exportTask: Task<Void, Never>?
     var analysisTask: Task<Void, Never>?
     var smoothMotionJobID: UUID?
+    var smoothMotionRecoveryTask: Task<Void, Never>?
+    var smoothMotionRecoveryRequests: [UUID: SmoothMotionRecoveryRequest] = [:]
+    @Published var smoothMotionPreviewStatus: [UUID: SmoothMotionPreviewStatus] = [:]
     var toastTask: Task<Void, Never>?
     var autosaveTask: Task<Void, Never>?
     var projectPosterTask: Task<Void, Never>?
@@ -318,11 +321,8 @@ final class EditorViewModel: ObservableObject {
         if let analysisState {
             return "\(analysisState.kind.title) \(Int(analysisState.progress * 100))%"
         }
-        if let progress = depthPreparationProgress {
+        if isPreparingDepthForEdit, let progress = depthPreparationProgress {
             return depthPreparationIndeterminate ? "Preparing Depth Map" : "Preparing Depth Map \(Int(progress * 100))%"
-        }
-        if isInitialPreviewLoadBlocking {
-            return "Preparing preview"
         }
         return nil
     }
@@ -335,11 +335,11 @@ final class EditorViewModel: ObservableObject {
         if let analysisState {
             return analysisState.blocksEditor
         }
-        return isExporting || isImporting || isInitialPreviewLoadBlocking || depthPreparationProgress != nil
+        return isExporting || isImporting || isPreparingDepthForEdit
     }
 
-    var isInitialPreviewLoadBlocking: Bool {
-        isRenderingPreview && previewContentRevision == 0
+    private var isPreparingDepthForEdit: Bool {
+        isRenderingPreview && previewContentRevision > 0 && depthPreparationProgress != nil
     }
     var canExportVideo: Bool {
         project.tracks.contains { track in

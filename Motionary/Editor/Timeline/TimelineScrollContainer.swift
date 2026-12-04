@@ -528,7 +528,8 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
                 configurePlaybackDisplayLink(playbackDisplayLink)
                 return
             }
-            playbackPosition = nil
+            let playhead = clampedTime(parent.playbackState?.currentTime ?? parent.currentTime)
+            playbackPosition = TimelinePlaybackPosition(time: playhead)
             let link = CADisplayLink(
                 target: self,
                 selector: #selector(playbackDisplayLinkDidFire)
@@ -539,16 +540,13 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
         }
 
         func interruptScrubForPlayback() {
-            guard !isPinching, let scrollView else { return }
-            let hadScrub = isScrubSession
-            let time = hadScrub
-                ? scrubTime(in: scrollView)
-                : clampedTime(parent.playbackState?.currentTime ?? parent.currentTime)
+            guard isScrubSession, !isPinching, let scrollView else { return }
+            let time = scrubTime(in: scrollView)
             cancelScrollMomentum(in: scrollView)
             scroll(to: time, in: scrollView)
             // Flush once, before the model invalidates this scrub generation.
             // Calling onScrubEnd here would queue an obsolete exact seek.
-            if hadScrub { (parent.onPlaybackScrubHandoff ?? parent.onScrubChanged)(time) }
+            (parent.onPlaybackScrubHandoff ?? parent.onScrubChanged)(time)
         }
 
         private func navigateToCurrentTime() {
@@ -642,6 +640,7 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
             }
             guard let refreshInterval, !isUserInteracting, !isPinching, !parent.isScrollDisabled,
                 parent.playbackState?.isStartingPlayback != true,
+                playbackPosition?.hasClockSample == true,
                 let player = parent.playerProvider?(), player.timeControlStatus == .playing
             else {
                 clearPlaybackMotion()
@@ -679,18 +678,23 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
         private var currentPlaybackTime: Double {
             let modelTime = clampedTime(parent.playbackState?.currentTime ?? parent.currentTime)
             let now = CACurrentMediaTime()
-            guard let playerProvider = parent.playerProvider,
-                parent.playbackState?.isStartingPlayback != true
-            else {
+            guard let playerProvider = parent.playerProvider else {
                 playbackPosition = TimelinePlaybackPosition(time: modelTime, timestamp: now)
                 return modelTime
             }
-            guard let sample = playerProvider()?.currentTime(), sample.isNumeric else {
-                return clampedTime(playbackPosition?.time ?? modelTime)
+            var position = playbackPosition ?? TimelinePlaybackPosition(time: modelTime)
+            guard parent.playbackState?.isStartingPlayback != true,
+                let player = playerProvider(), player.timeControlStatus == .playing
+            else { return clampedTime(position.time) }
+            let sample = player.currentTime()
+            guard sample.isNumeric else {
+                return clampedTime(position.time)
             }
             let time = min(clampedTime(sample.seconds), parent.playbackEndTime ?? parent.maximumTimelineTime)
-            var position = playbackPosition ?? TimelinePlaybackPosition(time: time, timestamp: now)
-            let accepted = position.accept(time, at: now, frameDuration: 1 / Double(parent.scrubFrameRate))
+            // The first sample may arrive one display tick into playback,
+            // even when the project runs at a higher frame rate.
+            let frameRate = position.hasClockSample ? parent.scrubFrameRate : min(parent.scrubFrameRate, 60)
+            let accepted = position.accept(time, at: now, frameDuration: 1 / Double(frameRate))
             playbackPosition = position
             return clampedTime(accepted)
         }

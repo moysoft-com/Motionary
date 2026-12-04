@@ -6,27 +6,31 @@ import SwiftUI
 struct ProjectDetailView: View {
     var project: Project
     @ObservedObject var projectStore: ProjectStore
-    let initialContent: ProjectContent
     let onClose: () -> Void
-    @State private var content: ProjectContent
+    @State private var content: ProjectContent?
     @State private var loadError: String?
 
     init(
         project: Project,
         projectStore: ProjectStore,
-        initialContent: ProjectContent,
+        initialContent: ProjectContent?,
         onClose: @escaping () -> Void
     ) {
         self.project = project
         self.projectStore = projectStore
-        self.initialContent = initialContent
         self.onClose = onClose
         _content = State(initialValue: initialContent)
     }
 
     var body: some View {
         Group {
-            if loadError == nil {
+            if let loadError {
+                ContentUnavailableView(
+                    "Project unavailable",
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(loadError)
+                )
+            } else if let content {
                 ProjectEditorView(
                     projectID: project.id,
                     projectStore: projectStore,
@@ -34,12 +38,9 @@ struct ProjectDetailView: View {
                     onClose: onClose
                 )
                 .id(content.editorProject.updatedAt)
-            } else if let loadError {
-                ContentUnavailableView(
-                    "Project unavailable",
-                    systemImage: "exclamationmark.triangle",
-                    description: Text(loadError)
-                )
+            } else {
+                ProgressView("Opening project…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .navigationTitle(project.title)
@@ -64,13 +65,16 @@ struct ProjectDetailView: View {
                     projectID: project.id,
                     preferredTitle: project.title
                 ).content
+                guard !Task.isCancelled else { return }
                 projectStore.recordSavedContent(loadedContent, projectID: project.id)
                 if content != loadedContent {
                     content = loadedContent
                 }
             } catch ProjectRepositoryError.missingContent {
+                guard !Task.isCancelled else { return }
                 content = ProjectContent(editorProject: EditorProject.empty(title: project.title))
             } catch {
+                guard !Task.isCancelled else { return }
                 loadError = error.localizedDescription
             }
         }

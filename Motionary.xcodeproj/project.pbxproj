@@ -27,6 +27,35 @@
 		A071D6B50000000000000004 /* DocumentIcons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A071D6B50000000000000008 /* DocumentIcons.xcassets */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXBuildRule section */
+		D167907C69AE4701930FC44E /* Compile Core Image Metal kernel */ = {
+			isa = PBXBuildRule;
+			compilerSpec = com.apple.compilers.proxy.script;
+			filePatterns = "*.ci.metal";
+			fileType = pattern.proxy;
+			isEditable = 1;
+			name = "Compile Core Image Metal kernel";
+			outputFiles = (
+				"$(DERIVED_FILE_DIR)/$(INPUT_FILE_BASE).air",
+			);
+			runOncePerArchitecture = 0;
+			script = "xcrun metal -c -fcikernel \"$INPUT_FILE_PATH\" -o \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+		D167907D69AE4701930FC44E /* Link Core Image Metal kernel */ = {
+			isa = PBXBuildRule;
+			compilerSpec = com.apple.compilers.proxy.script;
+			filePatterns = "*.ci.air";
+			fileType = pattern.proxy;
+			isEditable = 1;
+			name = "Link Core Image Metal kernel";
+			outputFiles = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/$(INPUT_FILE_BASE).metallib",
+			);
+			runOncePerArchitecture = 0;
+			script = "xcrun metallib -cikernel \"$INPUT_FILE_PATH\" -o \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+/* End PBXBuildRule section */
+
 /* Begin PBXContainerItemProxy section */
 		B5A000000000000000000009 = {isa = PBXContainerItemProxy; containerPortal = 8C70C7B32D7225A60070BD08; proxyType = 1; remoteGlobalIDString = B5A00000000000000000000A; remoteInfo = MotionaryWidgets; };
 		1E0146AF1000000000000007 /* PBXContainerItemProxy */ = {
@@ -255,6 +284,8 @@
 				1E0146AF1000000000000009 /* Embed App Extensions */,
 			);
 			buildRules = (
+				D167907C69AE4701930FC44E /* Compile Core Image Metal kernel */,
+				D167907D69AE4701930FC44E /* Link Core Image Metal kernel */,
 			);
 			dependencies = (
 				1E0146AF100000000000000D /* PBXTargetDependency */,

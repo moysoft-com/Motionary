@@ -146,31 +146,10 @@ final class SmoothMotionOpticalFlow {
         ]).cropped(to: current.extent)
     }
 
-    private static let warp = CIKernel(source: """
-        kernel vec4 smoothMotion(sampler first, sampler second, sampler forward, sampler backward,
-                                  vec2 scale, float t) {
-            vec2 p = destCoord();
-            vec2 f = sample(forward, samplerTransform(forward, p)).rg * scale;
-            vec2 b = sample(backward, samplerTransform(backward, p)).rg * scale;
-            vec2 aPoint = p - f * t;
-            vec2 bPoint = p - b * (1.0 - t);
-            f = sample(forward, samplerTransform(forward, aPoint)).rg;
-            b = sample(backward, samplerTransform(backward, bPoint)).rg;
-            aPoint = p - f * scale * t;
-            bPoint = p - b * scale * (1.0 - t);
-            vec4 a = sample(first, samplerTransform(first, aPoint));
-            vec4 c = sample(second, samplerTransform(second, bPoint));
-            vec2 reverseF = sample(backward, samplerTransform(backward, aPoint + f * scale)).rg;
-            vec2 reverseB = sample(forward, samplerTransform(forward, bPoint + b * scale)).rg;
-            float confidenceA = 1.0 - smoothstep(1.5, 4.0 + 0.15 * length(f), length(f + reverseF));
-            float confidenceB = 1.0 - smoothstep(1.5, 4.0 + 0.15 * length(b), length(b + reverseB));
-            float wa = (1.0 - t) * confidenceA;
-            float wb = t * confidenceB;
-            if (wa + wb < 0.15) {
-                return t < 0.5 ? sample(first, samplerTransform(first, p))
-                               : sample(second, samplerTransform(second, p));
-            }
-            return (a * wa + c * wb) / (wa + wb);
-        }
-        """)
+    private static let warp: CIKernel? = {
+        guard let url = Bundle.main.url(forResource: "SmoothMotion", withExtension: "ci.metallib"),
+            let data = try? Data(contentsOf: url)
+        else { return nil }
+        return try? CIKernel(functionName: "smoothMotion", fromMetalLibraryData: data)
+    }()
 }
