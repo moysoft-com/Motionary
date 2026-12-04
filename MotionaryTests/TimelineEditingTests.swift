@@ -588,11 +588,47 @@ struct TimelineEditingTests {
         )
 
         viewModel.selectClip(clipID, trackID: viewModel.project.tracks[0].id, revealInPreview: true)
-        #expect(abs(viewModel.currentTime - 5.01) < 0.0001)
+        #expect(viewModel.currentTime == 5)
 
         viewModel.seek(to: 8)
         viewModel.selectClip(clipID, trackID: viewModel.project.tracks[0].id, revealInPreview: true)
-        #expect(abs(viewModel.currentTime - 7.99) < 0.0001)
+        #expect(viewModel.currentTime == 239.0 / 30)
+    }
+
+    @MainActor
+    @Test func clipNavigationUsesTheFramesInsideFractionalClipBoundaries() {
+        let item = TimelineItem.text(TextTimelineItem(
+            name: "Off-grid clip", text: "Test", timelineStart: 1.01, duration: 0.96
+        ))
+        let nextItem = TimelineItem.text(TextTimelineItem(
+            name: "Next clip", text: "Next", timelineStart: item.timelineEnd, duration: 1
+        ))
+        let project = EditorProject(
+            title: "Fractional cuts",
+            tracks: [TimelineTrack(name: "Text", kind: .text, items: [item, nextItem])]
+        )
+        let model = EditorViewModel(
+            projectID: UUID(), projectStore: ProjectStore(), initialContent: ProjectContent(editorProject: project)
+        )
+        defer { model.stop() }
+        let first = 31.0 / 30
+        let last = 59.0 / 30
+
+        model.updateCurrentTime(item.timelineStart)
+        model.selectTimelineItem(item.id, revealInPreview: true)
+        #expect(model.currentTime == first)
+        model.navigateForward()
+        #expect(model.currentTime == last)
+        #expect(!model.canNavigateForward)
+
+        model.updateCurrentTime(nextItem.timelineStart)
+        model.selectTimelineItem(item.id, revealInPreview: true)
+        #expect(model.currentTime == last)
+        model.navigateBackward()
+        #expect(model.currentTime == first)
+
+        model.deselectTimeline()
+        #expect(model.navigationPoints.prefix(3).elementsEqual([first, last, 2]))
     }
 
     @MainActor
@@ -678,6 +714,13 @@ struct TimelineEditingTests {
         #expect(
             index.nextNavigationPoint(
                 after: 0.76,
+                tolerance: 0,
+                selectedItemID: selectedID
+            ) == 29.0 / 30
+        )
+        #expect(
+            index.nextNavigationPoint(
+                after: 29.0 / 30,
                 tolerance: 0,
                 selectedItemID: selectedID
             ) == 1
@@ -954,7 +997,7 @@ struct TimelineEditingTests {
         )
         viewModel.selectClip(clipID, trackID: project.tracks[0].id)
         let initialRevision = viewModel.timelineRenderSnapshot.revision
-        #expect(viewModel.navigationPoints == [2, 6])
+        #expect(viewModel.navigationPoints == [2, 179.0 / 30])
 
         let result = viewModel.trimClipStart(
             clipID,
@@ -965,7 +1008,7 @@ struct TimelineEditingTests {
         viewModel.finishInteractiveEdit(rebuild: false)
 
         #expect(result?.edgeTime == 3)
-        #expect(viewModel.navigationPoints == [3, 6])
+        #expect(viewModel.navigationPoints == [3, 179.0 / 30])
         #expect(viewModel.timelineRenderSnapshot.revision > initialRevision)
         let committedTimelineStart = viewModel.timelineRenderSnapshot
             .trackSnapshotsByID[project.tracks[0].id]?

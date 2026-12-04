@@ -5,7 +5,7 @@ import UIKit
 
 struct TimelineTrimInteractionTarget: UIViewRepresentable {
     let accessibilityIdentifier: String
-    let onChanged: (CGFloat) -> Void
+    let onChanged: (CGFloat, CGPoint?) -> Void
     let onEnded: (CGFloat, Bool) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
@@ -40,14 +40,15 @@ struct TimelineTrimInteractionTarget: UIViewRepresentable {
         init(parent: TimelineTrimInteractionTarget) { self.parent = parent }
 
         @objc func handleTrim(_ recognizer: TimelineTrimGestureRecognizer) {
-            update(state: recognizer.state, translation: recognizer.translation.width)
+            update(state: recognizer.state, translation: recognizer.translation.width,
+                   location: recognizer.fingerLocation)
         }
 
-        func update(state: UIGestureRecognizer.State, translation: CGFloat) {
+        func update(state: UIGestureRecognizer.State, translation: CGFloat, location: CGPoint? = nil) {
             switch state {
             case .began, .changed:
                 isActive = true
-                parent.onChanged(translation)
+                parent.onChanged(translation, location)
             case .ended:
                 finish(translation: translation, commit: true)
             case .cancelled, .failed:
@@ -79,6 +80,7 @@ final class TimelineTrimGestureRecognizer: UIGestureRecognizer {
     private var trackedTouch: UITouch?
     private var startLocation = CGPoint.zero
     private(set) var translation = CGSize.zero
+    private(set) var fingerLocation: CGPoint?
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         guard trackedTouch == nil, touches.count == 1,
@@ -118,11 +120,13 @@ final class TimelineTrimGestureRecognizer: UIGestureRecognizer {
         super.reset()
         trackedTouch = nil
         translation = .zero
+        fingerLocation = nil
     }
 
     private func updateTranslation() {
         guard let trackedTouch else { return }
         let location = trackedTouch.location(in: view?.window)
+        fingerLocation = location
         translation = CGSize(width: location.x - startLocation.x, height: location.y - startLocation.y)
     }
 }

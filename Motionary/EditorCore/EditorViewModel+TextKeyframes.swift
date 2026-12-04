@@ -91,18 +91,19 @@ extension EditorViewModel {
         target: KeyframeTarget,
         interactive: Bool = false
     ) {
-        guard selectedTextItem != nil else { return }
+        guard let item = selectedTextItem,
+            let editTime = keyframeValueEditTime(for: item.id, interactive: interactive)
+        else { return }
         if target.isScaleTarget {
-            setSelectedTextScaleValue(value, target: target, interactive: interactive)
+            setSelectedTextScaleValue(value, target: target, editTime: editTime, interactive: interactive)
             return
         }
-        if interactive { beginInteractiveEdit() }
         activeKeyframeTarget = target
 
         updateSelectedText(interactive: interactive) { item in
             guard item.animatableProperty(for: target) != nil else { return }
             let localTime = self.snappedTextKeyframeTime(
-                self.currentTime - item.timelineStart,
+                editTime - item.timelineStart,
                 item: item
             )
             let section = item.keyframeSection(for: target)
@@ -139,15 +140,15 @@ extension EditorViewModel {
         interactive: Bool = false
     ) {
         guard let selectedTextItem,
-            colorProperty == .fill || selectedTextItem.color(for: colorProperty, at: 0) != nil
+            colorProperty == .fill || selectedTextItem.color(for: colorProperty, at: 0) != nil,
+            let editTime = keyframeValueEditTime(for: selectedTextItem.id, interactive: interactive)
         else { return }
-        if interactive { beginInteractiveEdit() }
         let preferredTarget = colorTargets(for: colorProperty).first
         activeKeyframeTarget = preferredTarget
 
         updateSelectedText(interactive: interactive) { item in
             let localTime = self.snappedTextKeyframeTime(
-                self.currentTime - item.timelineStart,
+                editTime - item.timelineStart,
                 item: item
             )
             if self.textHasKeyframes(in: .textStyle, item: item) {
@@ -386,13 +387,13 @@ extension EditorViewModel {
     private func setSelectedTextScaleValue(
         _ value: Double,
         target: KeyframeTarget,
+        editTime: Double,
         interactive: Bool
     ) {
-        if interactive { beginInteractiveEdit() }
         activeKeyframeTarget = target
         updateSelectedText(interactive: interactive) { item in
             let localTime = self.snappedTextKeyframeTime(
-                self.currentTime - item.timelineStart,
+                editTime - item.timelineStart,
                 item: item
             )
             if self.textHasKeyframes(in: .transform, item: item) {

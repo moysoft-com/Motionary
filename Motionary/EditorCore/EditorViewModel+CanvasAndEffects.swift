@@ -162,11 +162,9 @@ extension EditorViewModel {
         interactive: Bool = false
     ) {
         guard case .adjustment = selectedTimelineItem,
-            let itemID = selectedTimelineItemID
+            let itemID = selectedTimelineItemID,
+            let editTime = keyframeValueEditTime(for: itemID, interactive: interactive)
         else { return }
-        if interactive {
-            beginInteractiveEdit()
-        }
 
         let frameRate = Double(max(project.renderSettings.frameRate, 1))
         let tolerance = keyframeTimeTolerance
@@ -185,7 +183,7 @@ extension EditorViewModel {
             else { return }
 
             let localTime = min(
-                max(((self.currentTime - item.timelineStart) * frameRate).rounded() / frameRate, 0),
+                max(((editTime - item.timelineStart) * frameRate).rounded() / frameRate, 0),
                 item.duration
             )
             if let positionX, positionX.isFinite {
@@ -231,7 +229,22 @@ extension EditorViewModel {
         if interactiveEditSnapshot == nil {
             pausePlaybackForEditing()
             interactiveEditSnapshot = project
+            // Gesture updates include scrubber momentum and can outlast playhead moves.
+            interactiveEditPlayhead = (selectedTimelineItemID, currentTime)
         }
+    }
+
+    func keyframeValueEditTime(for itemID: UUID, interactive: Bool) -> Double? {
+        guard interactive else { return currentTime }
+        beginInteractiveEdit()
+        guard let playhead = interactiveEditPlayhead, playhead.itemID == itemID else { return nil }
+        return playhead.time
+    }
+
+    func finishTimelineEdgeEdit(at time: Double?, didEdit: Bool, rebuild: Bool = true) {
+        if let time, didEdit { updateCurrentTime(time) }
+        if didEdit { finishInteractiveEdit(rebuild: rebuild) }
+        if let time, !didEdit || !rebuild { seek(to: time) }
     }
 
     func finishInteractiveEdit(
@@ -239,6 +252,7 @@ extension EditorViewModel {
         delayRebuild: Bool = true,
         preserveLivePreviewRefresh: Bool = false
     ) {
+        interactiveEditPlayhead = nil
         cancelInteractivePreviewRebuild(cancelLivePreviewRefresh: !preserveLivePreviewRefresh)
         setPreviewQualityForInteraction(false)
         guard let snapshot = interactiveEditSnapshot else {

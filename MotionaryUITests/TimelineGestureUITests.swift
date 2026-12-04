@@ -93,6 +93,53 @@ final class TimelineGestureUITests: XCTestCase {
         XCTAssertLessThan(Double(app.staticTexts["test-duration"].label) ?? 2, 1.8)
     }
 
+    func testEndTrimKeepsExtendingWhileHeldAtTimelineEdge() {
+        itemPoint(row: 0).tap()
+        let timeline = app.descendants(matching: .any)["editor-timeline"].firstMatch
+        let ruler = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: timeline.frame.midX + 60, dy: timeline.frame.minY + 18))
+        ruler.press(forDuration: 0.01, thenDragTo: ruler.withOffset(CGVector(dx: -64, dy: 0)),
+                    withVelocity: .slow, thenHoldForDuration: 0)
+        let timeBeforeTrim = Double(app.staticTexts["test-time"].label) ?? 0
+        XCTAssertGreaterThan(timeBeforeTrim, 1)
+
+        let handle = app.otherElements["timeline-trim-\(firstID)-end"]
+        XCTAssertTrue(handle.waitForExistence(timeout: 3))
+        let edge = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: timeline.frame.maxX - 10, dy: handle.frame.midY))
+        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.01, thenDragTo: edge, withVelocity: .slow, thenHoldForDuration: 0.8)
+        XCTAssertGreaterThan(Double(app.staticTexts["test-duration"].label) ?? 0, 3.5)
+        XCTAssertGreaterThan(Double(app.staticTexts["test-time"].label) ?? 0, timeBeforeTrim + 0.5)
+    }
+
+    func testKeyframeButtonAcceptsAnOffCenterTapAndMarkerAutoScrolls() {
+        app.terminate()
+        app.launchArguments += ["--timeline-keyframe-tests", "-AppleLanguages", "(en)"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["test-selection"].waitForExistence(timeout: 10))
+        let timeline = app.descendants(matching: .any)["editor-timeline"].firstMatch
+        let item = app.buttons["timeline-item-\(firstID)"]
+        XCTAssertTrue(item.waitForExistence(timeout: 3))
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: timeline.frame.midX + 65, dy: item.frame.midY)).tap()
+        XCTAssertEqual(app.staticTexts["test-selection"].label, firstID)
+
+        let button = app.buttons["Transform keyframe"]
+        XCTAssertTrue(button.waitForExistence(timeout: 3))
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        XCTAssertEqual(app.staticTexts["test-keyframe-count"].label, "2")
+
+        let marker = app.buttons["timeline-keyframe-Transform-0.6"]
+        XCTAssertTrue(marker.waitForExistence(timeout: 3))
+        let edge = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: timeline.frame.maxX - 12, dy: marker.frame.midY))
+        marker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.5, thenDragTo: edge, withVelocity: .slow, thenHoldForDuration: 0.8)
+        XCTAssertGreaterThan(Double(app.staticTexts["test-last-keyframe"].label) ?? 0, 3)
+        XCTAssertGreaterThan(Double(app.staticTexts["test-time"].label) ?? 0, 1)
+    }
+
     func testTrackReorderAutoScrollsWhileFingerIsHeldAtBottom() {
         let timeline = app.descendants(matching: .any)["editor-timeline"].firstMatch
         let frame = timeline.frame

@@ -1233,6 +1233,7 @@ private struct EffectKeyframeButton: View {
                         )
                 }
                 .workspaceHeaderAccessoryFrame()
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!canEdit)
@@ -2464,6 +2465,7 @@ struct SectionKeyframeButton: View {
                         )
                 }
                 .workspaceHeaderAccessoryFrame()
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled || availableTargetCount == 0)
@@ -2902,8 +2904,10 @@ struct TimelineContextKeyframes: View {
     let activeEffectID: UUID?
     let graphSegment: KeyframeSegment?
     var height: CGFloat = 38
+    let pixelsPerSecond: CGFloat
+    let edgeDrag: TimelineEdgeDrag?
     var onMove: ((KeyframeSection, Double, Double) -> Bool)? = nil
-    var onEndMove: (() -> Void)? = nil
+    var onEndMove: ((Double?, Bool) -> Void)? = nil
     @State private var draggedTime: Double?
     @State private var draggedSection: KeyframeSection?
     @State private var currentDragTime: Double?
@@ -2967,32 +2971,23 @@ struct TimelineContextKeyframes: View {
                             EditorHaptics.dragStart()
                         },
                         onLongPressChanged: { value in
-                            guard draggedSection == section, draggedTime == time,
-                                  let previous = currentDragTime else { return }
-                            let proposed = min(max(time + Double(value.translation.width / max(width, 1)) * item.placementDuration, 0), item.placementDuration)
-                            let playhead = currentTime - item.timelineStart
-                            let threshold = 10 / max(width, 1) * item.placementDuration
-                            let snapped = (0...item.placementDuration).contains(playhead) && abs(proposed - playhead) <= threshold
-                            let destination = snapped ? playhead : proposed
-                            if abs(destination - previous) > 0.0000001,
-                               onMove?(section, previous, destination) == true {
-                                currentDragTime = destination
-                                didMove = true
+                            guard draggedSection == section, draggedTime == time else { return }
+                            if let edgeDrag {
+                                edgeDrag.update(translation: value.translation.width, location: value.locationInWindow) { adjusted in
+                                    moveMarker(time: time, section: section, translation: adjusted)
+                                }
+                            } else {
+                                moveMarker(time: time, section: section, translation: value.translation.width)
                             }
-                            if snapped && !isSnapped && abs((currentDragTime ?? time) - playhead) < 0.000001 {
-                                EditorHaptics.snap()
-                            }
-                            isSnapped = snapped
                         },
                         onLongPressEnded: { commit in
                             guard draggedSection == section, draggedTime == time else { return }
+                            let edgeTime = edgeDrag?.finish(commit: commit)
                             if !commit, let currentDragTime, abs(currentDragTime - time) > 0.0000001 {
                                 _ = onMove?(section, currentDragTime, time)
                             }
-                            if didMove {
-                                onEndMove?()
-                                if commit { EditorHaptics.editCommit() }
-                            }
+                            if didMove || edgeTime != nil { onEndMove?(edgeTime, didMove) }
+                            if didMove && commit { EditorHaptics.editCommit() }
                             draggedTime = nil
                             draggedSection = nil
                             currentDragTime = nil
@@ -3005,6 +3000,24 @@ struct TimelineContextKeyframes: View {
             .allowsHitTesting(isActiveSection && onMove != nil)
             .position(x: markerX(for: displayedTime), y: height * 0.5)
             .zIndex(isDragging ? 3 : (isActiveSection ? 2 : 1))
+    }
+
+    private func moveMarker(time: Double, section: KeyframeSection, translation: CGFloat) {
+        guard let previous = currentDragTime else { return }
+        let scale = max(pixelsPerSecond, 1)
+        let proposed = min(max(time + Double(translation / scale), 0), item.placementDuration)
+        let playhead = currentTime - item.timelineStart + Double((edgeDrag?.scrollOffset ?? 0) / scale)
+        let snapped = (0...item.placementDuration).contains(playhead) && abs(proposed - playhead) <= Double(10 / scale)
+        let destination = snapped ? playhead : proposed
+        if abs(destination - previous) > 0.0000001,
+           onMove?(section, previous, destination) == true {
+            currentDragTime = destination
+            didMove = true
+        }
+        if snapped && !isSnapped && abs((currentDragTime ?? time) - playhead) < 0.000001 {
+            EditorHaptics.snap()
+        }
+        isSnapped = snapped
     }
 
     private func graphSegmentIndicator(_ segment: KeyframeSegment) -> some View {

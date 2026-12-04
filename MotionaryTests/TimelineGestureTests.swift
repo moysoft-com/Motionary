@@ -143,7 +143,7 @@ struct TimelineGestureTests {
     @Test func interruptedTrimCancelsExactlyOnce() {
         var outcomes: [Bool] = []
         let target = TimelineTrimInteractionTarget(
-            accessibilityIdentifier: "test-trim", onChanged: { _ in },
+            accessibilityIdentifier: "test-trim", onChanged: { _, _ in },
             onEnded: { _, commit in outcomes.append(commit) }
         )
         let coordinator = target.makeCoordinator()
@@ -156,13 +156,32 @@ struct TimelineGestureTests {
     @MainActor
     @Test func trimHasPriorityOverScrollButDoesNotBlockPinch() {
         let target = TimelineTrimInteractionTarget(
-            accessibilityIdentifier: "test-trim", onChanged: { _ in }, onEnded: { _, _ in }
+            accessibilityIdentifier: "test-trim", onChanged: { _, _ in }, onEnded: { _, _ in }
         )
         let coordinator = target.makeCoordinator()
         let recognizer = TimelineTrimGestureRecognizer(target: nil, action: nil)
         let scroll = UIScrollView()
         #expect(coordinator.gestureRecognizer(recognizer, shouldBeRequiredToFailBy: scroll.panGestureRecognizer))
         #expect(!coordinator.gestureRecognizer(recognizer, shouldBeRequiredToFailBy: UIPinchGestureRecognizer()))
+    }
+
+    @MainActor
+    @Test func edgeDragKeepsMovingWithAStationaryFingerAndResetsBetweenGestures() {
+        let drag = TimelineEdgeDrag()
+        let edge = CGPoint(x: 380, y: 80)
+        var samples: [CGFloat] = []
+        drag.update(translation: 25, location: edge) { samples.append($0) }
+        drag.scroll(by: 18, timelineTime: 3)
+        drag.scroll(by: 12, timelineTime: 4)
+        #expect(samples == [25, 43, 55])
+        #expect(drag.finish(commit: true) == 4)
+        #expect(drag.fingerLocation == nil)
+
+        drag.update(translation: -20, location: edge) { samples.append($0) }
+        drag.scroll(by: -10, timelineTime: 2)
+        #expect(Array(samples.suffix(2)) == [-20, -30])
+        #expect(drag.finish(commit: false) == nil)
+        #expect(drag.scrollOffset == 0)
     }
 
     @MainActor

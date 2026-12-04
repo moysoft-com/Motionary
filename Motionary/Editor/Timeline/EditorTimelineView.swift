@@ -149,6 +149,7 @@ struct CoreTimelineLayout: View {
     @State private var pullToAddBounceTrigger = false
     @State private var clipDragScrollOffset: CGSize = .zero
     @State private var activeTrimPreview: TimelineItem?
+    @StateObject private var edgeDrag = TimelineEdgeDrag()
     @StateObject private var viewportState = TimelineViewportState()
     // Keep the reference stable across UIKit scroll and SwiftUI layout passes.
     @State private var scrollPresentationState = TimelineScrollPresentationState()
@@ -233,12 +234,20 @@ struct CoreTimelineLayout: View {
             contentRevision: timelineContentRevision,
             hostedContentOffsetX: centerPadding - hostedCenterPadding,
             contentSize: CGSize(width: contentWidth, height: max(contentHeight, size.height)),
-            isScrollDisabled: activeClipDrag != nil || activeTrackDrag != nil,
+            isScrollDisabled: activeClipDrag != nil || activeTrackDrag != nil || edgeDrag.fingerLocation != nil,
             autoScrollTarget: dragAutoScrollTarget,
             allowsHorizontalAutoScroll: activeTrackDrag == nil,
+            allowsVerticalAutoScroll: edgeDrag.fingerLocation == nil,
             onAutoScroll: { delta in
-                clipDragScrollOffset.width += delta.width
-                clipDragScrollOffset.height += delta.height
+                if edgeDrag.fingerLocation != nil {
+                    edgeDrag.scroll(
+                        by: delta.width,
+                        timelineTime: Double(scrollPresentationState.horizontalOffset / max(pixelsPerSecond, 1))
+                    )
+                } else {
+                    clipDragScrollOffset.width += delta.width
+                    clipDragScrollOffset.height += delta.height
+                }
             },
             allowsVerticalScrolling: !showsOnlySelectedTrack,
             leadingTrackRevealID: leadingTrackRevealID,
@@ -290,6 +299,7 @@ struct CoreTimelineLayout: View {
                 trackHeight: trackHeight,
                 rowSpacing: rowSpacing,
                 clipDragScrollOffset: $clipDragScrollOffset,
+                edgeDrag: edgeDrag,
                 workspaceContext: workspaceContext,
                 trackOriginY: trackOriginY
             )
@@ -329,7 +339,7 @@ struct CoreTimelineLayout: View {
     }
 
     private var dragAutoScrollTarget: CGPoint? {
-        activeClipDrag?.fingerLocationInWindow ?? activeTrackDrag?.fingerLocationInWindow
+        edgeDrag.fingerLocation ?? activeClipDrag?.fingerLocationInWindow ?? activeTrackDrag?.fingerLocationInWindow
     }
 
     private var playhead: some View {

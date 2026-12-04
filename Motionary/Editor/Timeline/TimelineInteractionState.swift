@@ -271,6 +271,43 @@ final class TimelineScrollPresentationState: ObservableObject {
     }
 }
 
+/// Shares the horizontal scroll displacement with the active handle or marker.
+final class TimelineEdgeDrag: ObservableObject {
+    @Published private(set) var fingerLocation: CGPoint?
+    private(set) var scrollOffset: CGFloat = 0
+    private var scrolledTimelineTime: Double?
+    private var fingerTranslation: CGFloat = 0
+    private var onChanged: ((CGFloat) -> Void)?
+
+    func update(
+        translation: CGFloat,
+        location: CGPoint?,
+        onChanged: @escaping (CGFloat) -> Void
+    ) {
+        fingerTranslation = translation
+        self.onChanged = onChanged
+        if fingerLocation != location { fingerLocation = location }
+        onChanged(translation + scrollOffset)
+    }
+
+    func scroll(by delta: CGFloat, timelineTime: Double) {
+        guard fingerLocation != nil, delta != 0 else { return }
+        scrollOffset += delta
+        scrolledTimelineTime = timelineTime
+        onChanged?(fingerTranslation + scrollOffset)
+    }
+
+    func finish(commit: Bool) -> Double? {
+        let time = commit ? scrolledTimelineTime : nil
+        onChanged = nil
+        fingerTranslation = 0
+        scrollOffset = 0
+        scrolledTimelineTime = nil
+        if fingerLocation != nil { fingerLocation = nil }
+        return time
+    }
+}
+
 struct TimelineClipDragState: Equatable {
     let clipID: UUID
     let sourceTrackIndex: Int

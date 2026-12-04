@@ -1213,16 +1213,6 @@ extension EditorViewModel {
         )
     }
 
-    func nearestVisibleTime(for clip: TimelineClip) -> Double {
-        let duration = timelinePlacementDuration(for: clip)
-        let timelineEnd = clip.timelineStart + duration
-        let epsilon = min(max(duration * 0.05, 0.001), clipRevealEpsilon)
-        if currentTime < clip.timelineStart {
-            return min(clip.timelineStart + epsilon, max(clip.timelineStart, timelineEnd - epsilon))
-        }
-        return max(clip.timelineStart, timelineEnd - epsilon)
-    }
-
     func incrementTimelineContentRevision() {
         invalidateTimelineContent(.all)
     }

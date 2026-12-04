@@ -73,13 +73,14 @@ struct TimelineTrackRow: View {
     let onPreviewTrimStart: (UUID, Double, TimelineItem?) -> TimelineTrimResult?
     let onTrimEnd: (UUID, Double, TimelineItem?, Bool) -> TimelineTrimResult?
     let onPreviewTrimEnd: (UUID, Double, TimelineItem?) -> TimelineTrimResult?
-    let onFinishInteractiveEdit: () -> Void
+    let onFinishInteractiveEdit: (Double?, Bool) -> Void
     let mediaForClip: (TimelineClip) -> ClipMediaDescriptor?
     let onSnapGuideChanged: (Double?) -> Void
     let onTrackDragBegan: () -> Void
     let onTrackDragChanged: (TimelineLongPressDragValue) -> Void
     let onTrackDragEnded: (Bool) -> Void
     var onTrackTrimPreviewChanged: ((TimelineItem?) -> Void)? = nil
+    var edgeDrag: TimelineEdgeDrag? = nil
     var workspaceContext: TimelineWorkspaceContext? = nil
     @State private var activeTrimPreview: TimelineItem?
 
@@ -178,6 +179,7 @@ struct TimelineTrackRow: View {
                         activeTrimPreview = $0
                         onTrackTrimPreviewChanged?($0)
                     },
+                    edgeDrag: edgeDrag,
                     workspaceContext: workspaceContext
                 )
                 .saturation(workspaceContext == nil || selectedClipID == item.id ? 1 : 0)

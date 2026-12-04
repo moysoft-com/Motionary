@@ -5,22 +5,27 @@
     struct TimelineGestureTestScene: View {
         @StateObject private var viewModel: EditorViewModel
         @State private var pixelsPerSecond: CGFloat = 88
+        private let includesKeyframes: Bool
 
         init() {
             let includesAudioLayer = ProcessInfo.processInfo.arguments.contains("--layer-mute-tests")
+            let includesKeyframes = ProcessInfo.processInfo.arguments.contains("--timeline-keyframe-tests")
+            self.includesKeyframes = includesKeyframes
             let tracks = (1...16).map { index -> TimelineTrack in
                 if includesAudioLayer && index == 2 {
                     return TimelineTrack(id: Self.identifier(index + 100), name: "Audio", kind: .audio)
                 }
+                let testsKeyframes = includesKeyframes && index == 1
+                var item = TextTimelineItem(
+                    id: Self.identifier(index), name: "Item \(index)", text: "Test",
+                    timelineStart: 0.5, duration: testsKeyframes ? 6 : 2
+                )
+                if testsKeyframes {
+                    item.visuals.transform.positionX.keyframes = [Keyframe(time: 0.6, value: 0.5)]
+                }
                 return TimelineTrack(
                     id: Self.identifier(index + 100), name: "Layer \(index)", kind: .text,
-                    items: [
-                        .text(
-                            TextTimelineItem(
-                                id: Self.identifier(index), name: "Item \(index)", text: "Test",
-                                timelineStart: 0.5, duration: 2
-                            ))
-                    ]
+                    items: [.text(item)]
                 )
             }
             _viewModel = StateObject(
@@ -36,26 +41,40 @@
 
         var body: some View {
             VStack(spacing: 20) {
-                TimelineGestureTestStatus(viewModel: viewModel, pixelsPerSecond: pixelsPerSecond)
-                CoreTimelineView(viewModel: viewModel, pixelsPerSecond: $pixelsPerSecond)
+                TimelineGestureTestStatus(
+                    viewModel: viewModel, pixelsPerSecond: pixelsPerSecond, includesKeyframes: includesKeyframes)
+                CoreTimelineView(viewModel: viewModel, pixelsPerSecond: $pixelsPerSecond, workspaceContext: workspaceContext)
                     .frame(height: 300)
+                if includesKeyframes {
+                    SectionKeyframeButton(viewModel: viewModel, itemID: Self.identifier(1), section: .transform, isEnabled: true)
+                }
                 Button("Deselect") { viewModel.deselectTimeline() }
                 Button("Set playing") { viewModel.isPlaying = true }
             }
             .padding(12)
+        }
+
+        private var workspaceContext: TimelineWorkspaceContext? {
+            guard includesKeyframes else { return nil }
+            return TimelineWorkspaceContext(
+                itemID: Self.identifier(1), activeSection: .transform,
+                activeEffectID: nil, graphSegment: nil, viewModel: viewModel
+            )
         }
     }
 
     private struct TimelineGestureTestStatus: View {
         let viewModel: EditorViewModel
         let pixelsPerSecond: CGFloat
+        let includesKeyframes: Bool
         @ObservedObject private var selection: SelectionState
         @ObservedObject private var timeline: TimelineState
         @ObservedObject private var playback: PlaybackState
 
-        init(viewModel: EditorViewModel, pixelsPerSecond: CGFloat) {
+        init(viewModel: EditorViewModel, pixelsPerSecond: CGFloat, includesKeyframes: Bool) {
             self.viewModel = viewModel
             self.pixelsPerSecond = pixelsPerSecond
+            self.includesKeyframes = includesKeyframes
             _selection = ObservedObject(wrappedValue: viewModel.selectionState)
             _timeline = ObservedObject(wrappedValue: viewModel.timelineState)
             _playback = ObservedObject(wrappedValue: viewModel.playbackState)
@@ -78,6 +97,11 @@
                 Text(String(format: "%.3f", playback.currentTime))
                     .accessibilityIdentifier("test-time")
                     .accessibilityValue(String(describing: pixelsPerSecond))
+                if includesKeyframes {
+                    let times = first?.keyframeTimes(in: .transform) ?? []
+                    Text(String(times.count)).accessibilityIdentifier("test-keyframe-count")
+                    Text(String(format: "%.3f", times.last ?? -1)).accessibilityIdentifier("test-last-keyframe")
+                }
             }
             .font(.caption2)
         }

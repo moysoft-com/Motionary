@@ -166,6 +166,7 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
     let isScrollDisabled: Bool
     let autoScrollTarget: CGPoint?
     let allowsHorizontalAutoScroll: Bool
+    let allowsVerticalAutoScroll: Bool
     let onAutoScroll: (CGSize) -> Void
     let allowsVerticalScrolling: Bool
     let leadingTrackRevealID: UUID?
@@ -197,6 +198,7 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
         isScrollDisabled: Bool,
         autoScrollTarget: CGPoint? = nil,
         allowsHorizontalAutoScroll: Bool = true,
+        allowsVerticalAutoScroll: Bool = true,
         onAutoScroll: @escaping (CGSize) -> Void = { _ in },
         allowsVerticalScrolling: Bool = true,
         leadingTrackRevealID: UUID? = nil,
@@ -228,6 +230,7 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
         self.isScrollDisabled = isScrollDisabled
         self.autoScrollTarget = autoScrollTarget
         self.allowsHorizontalAutoScroll = allowsHorizontalAutoScroll
+        self.allowsVerticalAutoScroll = allowsVerticalAutoScroll
         self.onAutoScroll = onAutoScroll
         self.allowsVerticalScrolling = allowsVerticalScrolling
         self.leadingTrackRevealID = leadingTrackRevealID
@@ -766,7 +769,7 @@ struct TimelineScrollContainer<Content: View>: UIViewRepresentable {
                     + (parent.allowsHorizontalAutoScroll
                         ? speed(location.x, length: scrollView.bounds.width) * elapsed : 0),
                 y: scrollView.contentOffset.y
-                    + (parent.allowsVerticalScrolling
+                    + (parent.allowsVerticalScrolling && parent.allowsVerticalAutoScroll
                         ? speed(location.y, length: scrollView.bounds.height) * elapsed : 0)
             )
             let clamped = CGPoint(

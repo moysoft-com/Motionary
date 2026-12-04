@@ -201,6 +201,7 @@ struct TimelineEvaluationIndex {
         }
 
         let beatAnchors = Self.sortedUnique(project.beatSnapAnchors())
+        let frameGrid = TimelineFrameGrid(frameRate: project.renderSettings.frameRate)
         var globalPoints = beatAnchors
         var pointsByItem: [UUID: [Double]] = [:]
         pointsByItem.reserveCapacity(project.tracks.reduce(0) { $0 + $1.items.count })
@@ -209,14 +210,16 @@ struct TimelineEvaluationIndex {
         for track in project.tracks {
             for item in track.items {
                 let localKeyframeTimes = item.allKeyframeTimes
-                let absoluteKeyframeTimes = localKeyframeTimes.map { item.timelineStart + $0 }
-                globalPoints.append(item.timelineStart)
-                globalPoints.append(item.timelineEnd)
-                globalPoints.append(contentsOf: absoluteKeyframeTimes)
-                pointsByItem[item.id] = Self.sortedUnique(
-                    [item.timelineStart, item.timelineEnd]
-                        + absoluteKeyframeTimes
-                )
+                if let range = frameGrid.playableRange(for: item) {
+                    let absoluteKeyframeTimes = localKeyframeTimes.map {
+                        min(max(item.timelineStart + $0, range.lowerBound), range.upperBound)
+                    }
+                    let points = [range.lowerBound, range.upperBound] + absoluteKeyframeTimes
+                    globalPoints.append(contentsOf: points)
+                    pointsByItem[item.id] = Self.sortedUnique(points)
+                } else {
+                    pointsByItem[item.id] = []
+                }
 
                 guard !track.isMuted else { continue }
                 switch track.kind {

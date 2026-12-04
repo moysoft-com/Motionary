@@ -282,9 +282,9 @@ extension EditorViewModel {
         }
     }
 
-    func maskKeyframeTime(for item: TimelineItem) -> Double {
+    func maskKeyframeTime(for item: TimelineItem, at time: Double? = nil) -> Double {
         let frameRate = Double(max(project.renderSettings.frameRate, 1))
-        let localTime = currentTime - item.timelineStart
+        let localTime = (time ?? currentTime) - item.timelineStart
         return min(max((localTime * frameRate).rounded() / frameRate, 0), item.placementDuration)
     }
 
@@ -346,8 +346,10 @@ extension EditorViewModel {
         interactive: Bool,
         _ update: @escaping (inout ItemMask) -> Void
     ) {
-        guard let item = selectedTimelineItem else { return }
-        let time = maskKeyframeTime(for: item)
+        guard let item = selectedTimelineItem,
+            let editTime = keyframeValueEditTime(for: item.id, interactive: interactive)
+        else { return }
+        let time = maskKeyframeTime(for: item, at: editTime)
         updateSelectedVisuals(interactive: interactive) { visuals in
             var mask = visuals.mask ?? ItemMask()
             if mask.keyframes.isEmpty {

@@ -2,6 +2,28 @@
 
 import AVFoundation
 
+struct TimelineFrameGrid {
+    private let frameRate: Double
+
+    init(frameRate: Int32) {
+        self.frameRate = Double(max(frameRate, 1))
+    }
+
+    func lastFrame(before end: Double) -> Double {
+        let renderEnd = min(end, CMTime(seconds: end, preferredTimescale: 600).seconds)
+        // The composition ends exclusively, including when its last frame is partial.
+        return (ceil(renderEnd * frameRate - 0.000_001) - 1) / frameRate
+    }
+
+    func playableRange(for item: TimelineItem) -> ClosedRange<Double>? {
+        guard item.timelineStart.isFinite, item.timelineEnd.isFinite else { return nil }
+        if item.isHapticImpact { return item.timelineStart...item.timelineStart }
+        let first = ceil(item.timelineStart * frameRate - 0.000_001) / frameRate
+        let last = lastFrame(before: item.timelineEnd)
+        return first <= last ? first...last : nil
+    }
+}
+
 extension EditorViewModel {
     func suspendPreview() {
         guard !previewIsSuspended else { return }

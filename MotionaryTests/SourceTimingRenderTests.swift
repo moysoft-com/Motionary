@@ -1140,6 +1140,52 @@ struct SourceTimingRenderTests {
     }
 
     @MainActor
+    @Test func previewNavigationShowsTheFirstAndLastFramesOfAnInteriorClip() async throws {
+        let url = try await makeVideo()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let source = ClipSource(
+            url: url, mediaType: .video, originalDuration: 4,
+            naturalSize: CGSizeValue(width: 160, height: 96)
+        )
+        let clip = TimelineClip(
+            name: "Selected", source: source, timelineStart: 1,
+            sourceRange: TimeRangeValue(start: 0, duration: 1)
+        )
+        let followingClip = TimelineClip(
+            name: "Following", source: source, timelineStart: 2,
+            sourceRange: TimeRangeValue(start: 2, duration: 1)
+        )
+        let project = EditorProject(
+            title: "Preview clip boundaries", renderSettings: RenderSettings(width: 160, height: 96),
+            tracks: [TimelineTrack(name: "Video", kind: .visual, clips: [clip, followingClip])]
+        )
+        let service = CompositionRenderService(previewProxyStore: nil)
+        let preview = try #require(
+            try await service.preparePreview(for: project, quality: .balanced,
+                invalidation: [.previewFrame, .compositionTopology])
+        )
+        let probe = PlayerFrameProbe(asset: preview.composition, videoComposition: preview.videoComposition)
+        let model = EditorViewModel(
+            projectID: UUID(), projectStore: ProjectStore(), initialContent: ProjectContent(editorProject: project)
+        )
+        defer { model.stop() }
+        model.player = probe.player
+        let context = CIContext()
+
+        model.selectClip(clip.id, revealInPreview: true)
+        #expect(model.currentTime == 1)
+        let first = try await probe.imageAfterSeek(at: CMTime(value: 30, timescale: 30))
+        let firstColor = pixel(try #require(context.createCGImage(first, from: first.extent)))
+        #expect(firstColor[0] > 240 && firstColor[1] > 240 && firstColor[2] > 240)
+
+        model.navigateForward()
+        #expect(model.currentTime == 59.0 / 30)
+        let last = try await probe.imageAfterSeek(at: CMTime(value: 59, timescale: 30))
+        let lastColor = pixel(try #require(context.createCGImage(last, from: last.extent)))
+        #expect(lastColor[0] > 200 && lastColor[1] < 30 && lastColor[2] < 30)
+    }
+
+    @MainActor
     @Test func previewRendersTheAuthoredFrameAtZero() async throws {
         let url = try await makeVideo()
         defer { try? FileManager.default.removeItem(at: url) }

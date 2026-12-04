@@ -41,9 +41,10 @@ struct TimelineItemBlock: View {
     let onPreviewTrimStart: (Double, TimelineItem?) -> TimelineTrimResult?
     let onTrimEnd: (Double, TimelineItem?, Bool) -> TimelineTrimResult?
     let onPreviewTrimEnd: (Double, TimelineItem?) -> TimelineTrimResult?
-    let onFinishInteractiveEdit: () -> Void
+    let onFinishInteractiveEdit: (Double?, Bool) -> Void
     let onSnapGuideChanged: (Double?) -> Void
     var onTrimPreviewChanged: ((TimelineItem?) -> Void)? = nil
+    var edgeDrag: TimelineEdgeDrag? = nil
     var workspaceContext: TimelineWorkspaceContext? = nil
 
     @State private var trimBaseline: TimelineItem?
@@ -153,7 +154,8 @@ struct TimelineItemBlock: View {
                     if !displayedKeyframeTimes(for: previewItem).isEmpty || context.graphSegment?.clipID == item.id {
                         TimelinePlayheadKeyframes(
                             playbackState: playbackState, item: previewItem, context: context,
-                            tolerance: keyframeTolerance, width: displayWidth, height: height
+                            tolerance: keyframeTolerance, width: displayWidth, height: height,
+                            pixelsPerSecond: pixelsPerSecond, edgeDrag: edgeDrag
                         )
                         .zIndex(4)
                     }
@@ -262,31 +264,20 @@ struct TimelineItemBlock: View {
     private func trimInteraction(isStart: Bool) -> some View {
         TimelineTrimInteractionTarget(
             accessibilityIdentifier: "timeline-trim-\(item.id.uuidString)-\(isStart ? "start" : "end")",
-            onChanged: { translation in
-                let baseline = beginTrimIfNeeded()
-                let seconds = Double(translation / max(pixelsPerSecond, 1))
-                let result =
-                    isStart
-                    ? onPreviewTrimStart(seconds, baseline)
-                    : onPreviewTrimEnd(seconds, baseline)
-                guard let result else { return }
-                trimPreview = TimelineTrimPreview(
-                    item: isStart
-                        ? baseline.trimmingStart(by: result.appliedDelta)
-                        : baseline.trimmingEnd(by: result.appliedDelta),
-                    result: result
-                )
-                onTrimPreviewChanged?(trimPreview?.item)
-                onSnapGuideChanged(result.snapped ? result.edgeTime : nil)
-                updateSnapHaptic(
-                    kind: isStart ? "trim-start" : "trim-end",
-                    snapped: result.snapped,
-                    value: result.edgeTime
-                )
+            onChanged: { translation, location in
+                if let edgeDrag {
+                    edgeDrag.update(translation: translation, location: location) { adjusted in
+                        updateTrimPreview(translation: adjusted, isStart: isStart)
+                    }
+                } else {
+                    updateTrimPreview(translation: translation, isStart: isStart)
+                }
             },
             onEnded: { translation, commit in
+                let adjusted = translation + (edgeDrag?.scrollOffset ?? 0)
+                let edgeTime = edgeDrag?.finish(commit: commit)
                 if commit, let trimBaseline {
-                    let seconds = Double(translation / max(pixelsPerSecond, 1))
+                    let seconds = Double(adjusted / max(pixelsPerSecond, 1))
                     // Re-evaluate the final finger position; the final move may arrive
                     // with touchesEnded rather than a preceding touchesMoved callback.
                     let preview =
@@ -301,8 +292,28 @@ struct TimelineItemBlock: View {
                         committedInteractiveEdit = result != nil
                     }
                 }
-                finishTimelineGesture()
+                finishTimelineGesture(edgeTime: edgeTime)
             }
+        )
+    }
+
+    private func updateTrimPreview(translation: CGFloat, isStart: Bool) {
+        let baseline = beginTrimIfNeeded()
+        let seconds = Double(translation / max(pixelsPerSecond, 1))
+        let result = isStart ? onPreviewTrimStart(seconds, baseline) : onPreviewTrimEnd(seconds, baseline)
+        guard let result else { return }
+        trimPreview = TimelineTrimPreview(
+            item: isStart
+                ? baseline.trimmingStart(by: result.appliedDelta)
+                : baseline.trimmingEnd(by: result.appliedDelta),
+            result: result
+        )
+        onTrimPreviewChanged?(trimPreview?.item)
+        onSnapGuideChanged(result.snapped ? result.edgeTime : nil)
+        updateSnapHaptic(
+            kind: isStart ? "trim-start" : "trim-end",
+            snapped: result.snapped,
+            value: result.edgeTime
         )
     }
 
@@ -317,10 +328,12 @@ struct TimelineItemBlock: View {
         return item
     }
 
-    private func finishTimelineGesture() {
+    private func finishTimelineGesture(edgeTime: Double? = nil) {
         let wasTrimming = trimBaseline != nil || trimPreview != nil
+        if committedInteractiveEdit || edgeTime != nil {
+            onFinishInteractiveEdit(edgeTime, committedInteractiveEdit)
+        }
         if committedInteractiveEdit {
-            onFinishInteractiveEdit()
             EditorHaptics.editCommit()
         }
 
@@ -810,16 +823,21 @@ private struct TimelinePlayheadKeyframes: View {
     let tolerance: Double
     let width: CGFloat
     let height: CGFloat
+    let pixelsPerSecond: CGFloat
+    let edgeDrag: TimelineEdgeDrag?
 
     var body: some View {
         TimelineContextKeyframes(
             item: item, currentTime: playbackState.currentTime, tolerance: tolerance, width: width,
             activeSection: context.activeSection, activeEffectID: context.activeEffectID,
             graphSegment: context.graphSegment, height: height,
+            pixelsPerSecond: pixelsPerSecond, edgeDrag: edgeDrag,
             onMove: context.itemID == item.id ? { section, from, to in
                 context.viewModel?.moveTimelineKeyframes(itemID: item.id, section: section, effectID: context.activeEffectID, from: from, to: to, interactive: true) ?? false
             } : nil,
-            onEndMove: { context.viewModel?.finishInteractiveEdit(rebuild: context.activeSection != .haptics) }
+            onEndMove: { time, didEdit in
+                context.viewModel?.finishTimelineEdgeEdit(at: time, didEdit: didEdit, rebuild: context.activeSection != .haptics)
+            }
         )
     }
 }

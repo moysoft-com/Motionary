@@ -447,15 +447,16 @@ extension EditorViewModel {
         updateSelection(clipID: clipID, trackID: resolvedTrackID)
 
         if revealInPreview, let clipID, let item = project.item(id: clipID),
-            !(currentTime >= item.timelineStart && currentTime < item.timelineEnd)
+            let range = TimelineFrameGrid(frameRate: project.renderSettings.frameRate).playableRange(for: item)
         {
+            let frame = canonicalPreviewFrameTime(currentTime)
             if item.isHapticImpact {
-                if currentTime != item.timelineStart { seek(to: item.timelineStart, exact: true) }
-                return
+                if currentTime != range.lowerBound { seek(to: range.lowerBound) }
+            } else if frame < range.lowerBound {
+                seek(to: range.lowerBound)
+            } else if currentTime >= item.timelineEnd || frame > range.upperBound {
+                seek(to: range.upperBound)
             }
-            let edge = currentTime < item.timelineStart ? item.timelineStart : item.timelineEnd
-            let revealedTime = currentTime < item.timelineStart ? edge + clipRevealEpsilon : edge - clipRevealEpsilon
-            seek(to: revealedTime, exact: true)
         }
     }
 

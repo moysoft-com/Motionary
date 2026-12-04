@@ -48,6 +48,9 @@ final class EditorViewModel: ObservableObject {
         didSet {
             projectItemIndexGeneration &+= 1
             cachedProjectDuration = nil
+            if oldValue.renderSettings.frameRate != project.renderSettings.frameRate {
+                markTimelineEvaluationChanged()
+            }
         }
     }
     private var cachedProjectDuration: Double?
@@ -270,6 +273,7 @@ final class EditorViewModel: ObservableObject {
     var lastPreviewRenderedTimelineTime: Double?
     var pendingPlaybackResumeAfterPreviewRebuild = false
     var interactiveEditSnapshot: EditorProject?
+    var interactiveEditPlayhead: (itemID: UUID?, time: Double)?
     var timelineClipCache: [UUID: [TimelineClip]] = [:]
     var timelineClipCacheRevision = -1
     var timelineTrackSnapshotCache: [UUID: TimelineRenderTrackSnapshot] = [:]
@@ -284,8 +288,6 @@ final class EditorViewModel: ObservableObject {
     var deferredPreviewInvalidation: EditorInvalidation = []
     var lastScrubUIUpdate: CFAbsoluteTime = 0
     var stateCancellables: Set<AnyCancellable> = []
-    let clipRevealEpsilon = 0.01
-
     var duration: Double {
         if let cachedProjectDuration { return cachedProjectDuration }
         let duration = project.duration
@@ -295,11 +297,7 @@ final class EditorViewModel: ObservableObject {
     var lastPlayableTime: Double {
         let duration = duration
         guard duration.isFinite, duration > 0 else { return 0 }
-        let frameRate = Double(max(project.renderSettings.frameRate, 1))
-        let renderEnd = min(duration, livePreviewPresentationTime(duration))
-        // The instruction end is exclusive and uses the same 600 Hz
-        // timebase as seeks. Keep partial frames that survive that rounding.
-        return max(ceil(renderEnd * frameRate - 0.000_001) - 1, 0) / frameRate
+        return max(TimelineFrameGrid(frameRate: project.renderSettings.frameRate).lastFrame(before: duration), 0)
     }
 
     func clampedTimelineTime(_ time: Double) -> Double {

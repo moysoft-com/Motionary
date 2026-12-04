@@ -82,9 +82,9 @@ extension EditorViewModel {
         }
     }
 
-    func hapticKeyframeTime(for item: HapticTimelineItem) -> Double {
+    func hapticKeyframeTime(for item: HapticTimelineItem, at time: Double? = nil) -> Double {
         let frameRate = Double(max(project.renderSettings.frameRate, 1))
-        let localTime = min(max(currentTime - item.timelineStart, 0), item.duration)
+        let localTime = min(max((time ?? currentTime) - item.timelineStart, 0), item.duration)
         let nearest = item.keyframeTimes.min { abs($0 - localTime) < abs($1 - localTime) }
         if let nearest, abs(nearest - localTime) <= keyframeTimeTolerance {
             return item.sourceStart + nearest
@@ -97,8 +97,8 @@ extension EditorViewModel {
         _ value: Double, item: HapticTimelineItem,
         property: WritableKeyPath<HapticTimelineItem, AnimatableProperty<Double>>, interactive: Bool
     ) {
-        if interactive { beginInteractiveEdit() }
-        let time = hapticKeyframeTime(for: item)
+        guard let editTime = keyframeValueEditTime(for: item.id, interactive: interactive) else { return }
+        let time = hapticKeyframeTime(for: item, at: editTime)
         updateHaptic(id: item.id, interactive: interactive) { item in
             let range = KeyframeTarget.hapticControls.first { $0.hapticProperty == property }?.hapticMetadata.range ?? 0...1
             let value = min(max(value, range.lowerBound), range.upperBound)

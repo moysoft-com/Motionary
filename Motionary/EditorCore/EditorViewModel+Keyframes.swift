@@ -316,13 +316,12 @@ extension EditorViewModel {
             setSelectedTextKeyframeValue(value, target: target, interactive: interactive)
             return
         }
-        guard selectedClipID != nil else { return }
+        guard let itemID = selectedClipID,
+            let editTime = keyframeValueEditTime(for: itemID, interactive: interactive)
+        else { return }
         if target.isScaleTarget {
-            setSelectedScaleValue(value, target: target, interactive: interactive)
+            setSelectedScaleValue(value, target: target, editTime: editTime, interactive: interactive)
             return
-        }
-        if interactive {
-            beginInteractiveEdit()
         }
         activeKeyframeTarget = target
 
@@ -335,7 +334,7 @@ extension EditorViewModel {
             affectsPreviewGeometry: target.effectID == nil
         ) { clip in
             let localTime = self.snappedKeyframeTime(
-                self.currentTime - clip.timelineStart,
+                editTime - clip.timelineStart,
                 clip: clip
             )
             let section = clip.keyframeSection(for: target)
@@ -828,11 +827,9 @@ extension EditorViewModel {
     private func setSelectedScaleValue(
         _ value: Double,
         target: KeyframeTarget,
+        editTime: Double,
         interactive: Bool
     ) {
-        if interactive {
-            beginInteractiveEdit()
-        }
         activeKeyframeTarget = target
 
         updateSelectedClip(
@@ -843,7 +840,7 @@ extension EditorViewModel {
             refreshTimeline: true
         ) { clip in
             let localTime = self.snappedKeyframeTime(
-                self.currentTime - clip.timelineStart,
+                editTime - clip.timelineStart,
                 clip: clip
             )
             let section = clip.keyframeSection(for: target)

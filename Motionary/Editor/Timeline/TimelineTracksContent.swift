@@ -27,6 +27,7 @@ struct TimelineTracksContent: View {
     let trackHeight: CGFloat
     let rowSpacing: CGFloat
     @Binding var clipDragScrollOffset: CGSize
+    let edgeDrag: TimelineEdgeDrag
     var workspaceContext: TimelineWorkspaceContext? = nil
     var trackOriginY: CGFloat = 38
 
@@ -91,7 +92,7 @@ struct TimelineTracksContent: View {
                     onPreviewTrimStart: { _, _ in nil },
                     onTrimEnd: { _, _, _ in nil },
                     onPreviewTrimEnd: { _, _ in nil },
-                    onFinishInteractiveEdit: {},
+                    onFinishInteractiveEdit: { _, _ in },
                     onSnapGuideChanged: { _ in }
                 )
                 .allowsHitTesting(false)
@@ -309,8 +310,8 @@ struct TimelineTracksContent: View {
                     snapThreshold: TimelineSnapDistance.threshold(pixelsPerSecond: Double(pixelsPerSecond))
                 )
             },
-            onFinishInteractiveEdit: {
-                viewModel.finishInteractiveEdit()
+            onFinishInteractiveEdit: { time, didEdit in
+                viewModel.finishTimelineEdgeEdit(at: time, didEdit: didEdit)
             },
             mediaForClip: { viewModel.project.mediaDescriptor(for: $0) },
             onSnapGuideChanged: { time in
@@ -327,6 +328,7 @@ struct TimelineTracksContent: View {
                 finishTrackDrag(commit: commit)
             },
             onTrackTrimPreviewChanged: { activeTrimPreview = $0 },
+            edgeDrag: edgeDrag,
             workspaceContext: workspaceContext
         )
     }

@@ -806,7 +806,8 @@ struct KeyframeEditingTests {
         viewModel.activeKeyframeTarget = .positionX
         viewModel.seek(to: 4)
 
-        #expect(viewModel.navigationPoints == [2, 2.5, 4, 5.5, 6])
+        let lastFrame = 179.0 / 30
+        #expect(viewModel.navigationPoints == [2, 2.5, 4, 5.5, lastFrame])
         #expect(viewModel.candidateGraphSegment(in: .transform)?.startTime == 2)
         #expect(viewModel.candidateGraphSegment(in: .transform)?.endTime == 3.5)
 
@@ -815,10 +816,48 @@ struct KeyframeEditingTests {
         viewModel.navigateBackward()
         #expect(viewModel.currentTime == 2)
 
+        viewModel.seek(to: 5.5)
+        viewModel.navigateForward()
+        #expect(viewModel.currentTime == lastFrame)
+        #expect(!viewModel.canNavigateForward)
+
         viewModel.seek(to: 6)
         #expect(!viewModel.canNavigateForward)
         viewModel.navigateForward()
         #expect(viewModel.currentTime == 6)
+    }
+
+    @MainActor
+    @Test func interactiveValueChangesKeepEditingTheOriginalKeyframeWhenThePlayheadMoves() throws {
+        let viewModel = makeViewModel(clip: TimelineClip(
+            name: "Scrubber",
+            source: ClipSource(url: URL(fileURLWithPath: "/tmp/scrubber.mov"), mediaType: .video, originalDuration: 4),
+            timelineStart: 0,
+            sourceRange: TimeRangeValue(start: 0, duration: 4)
+        ))
+        defer { viewModel.stop() }
+        let clipID = try #require(viewModel.project.tracks.first?.items.first?.id)
+        viewModel.selectClip(clipID)
+        viewModel.toggleKeyframeSection(.transform)
+        viewModel.updateCurrentTime(3)
+        viewModel.toggleKeyframeSection(.transform)
+
+        viewModel.beginInteractiveEdit()
+        viewModel.updateCurrentTime(2.5)
+        viewModel.setSelectedKeyframeValue(0.25, target: .positionX, interactive: true)
+        viewModel.updateCurrentTime(1)
+        viewModel.setSelectedKeyframeValue(0.75, target: .positionX, interactive: true)
+        viewModel.setSelectedKeyframeValue(2, target: .scale, interactive: true)
+        viewModel.finishInteractiveEdit(rebuild: false)
+
+        let transform = try #require(viewModel.selectedClip?.transform)
+        #expect(transform.positionX.keyframes.map(\.time) == [0, 3])
+        #expect(transform.positionX.keyframes.last?.value == 0.75)
+        #expect(transform.scale.keyframes.map(\.time) == [0, 3])
+        #expect(transform.scale.keyframes.last?.value.x == 2)
+
+        viewModel.setSelectedKeyframeValue(0.5, target: .positionX)
+        #expect(viewModel.selectedClip?.transform.positionX.keyframes.map(\.time) == [0, 1, 3])
     }
 
     @MainActor
